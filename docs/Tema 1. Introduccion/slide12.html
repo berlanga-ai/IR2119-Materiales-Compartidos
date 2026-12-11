@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arquitectura de un sistema inteligente</title>
+<meta name="claude:search" content="Animación interactiva para clase sobre la arquitectura de un sistema inteligente físico: sensores, percepción, razonamiento, toma de decisiones, aprendizaje y actuadores. Siete vistas recorren los procesos (codificación, conceptualización, reconocimiento de patrones, control automático), la percepción, los paradigmas deductivo e inductivo, la falta de integración y el papel de los LLM. Incluye demos de inferencia con reglas, descenso de gradiente y percepción, con un diagrama de bloques animado.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Alegreya:ital,wght@0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: didáctico, para proyectar; cada vista corresponde a una slide
+   IDEA: el diagrama de bloques de la slide 12 como un circuito vivo por el que viajan los datos
+   PICTURE: el diagrama grande; un pulso recorre sensores → percepción → razonamiento → decisión → actuadores
+   COLOUR and TYPE: gris oscuro de la caja digital, cian (sensores), naranja (actuadores), melocotón para lo resaltado; Inter + Alegreya
+   LAYOUT: pestañas de slide, diagrama, debajo recorrido de los datos y panel con la demo de cada vista */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#12161c);--ink:light-dark(#1a1d22,#e9ecf1);--mut:light-dark(#5b6270,#9aa3b2);--card:light-dark(#fff,#1b2129);--line:light-dark(#dfe2e8,#2c3440);--cyan:#14c8dc;--org:#f39a2b;--peach:#fde1c6;--red:#e2453a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px;text-wrap:balance;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--mut);margin:0 0 16px;max-width:72ch}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1 id="ttl">Arquitectura de un sistema inteligente (físico)</h1>
+<p class="sub" id="lead">Los datos entran por los sensores, se transforman en el mundo digital y salen como acciones por los actuadores.</p>
+
+<style>
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scrollbar-width:thin}
+.tab{flex:none;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:transparent;font-weight:600;white-space:nowrap}
+.tab small{font-weight:700;color:var(--mut);margin-right:6px}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab[aria-pressed=true] small{color:inherit;opacity:.7}
+.stage{background:#fff;border-radius:18px;box-shadow:0 1px 0 var(--line),0 12px 40px -18px rgba(0,0,0,.35);overflow:hidden}
+.stage svg{display:block;width:100%;height:auto}
+svg text{font-family:Inter,system-ui,sans-serif}
+.serif{font-family:Alegreya,Georgia,serif}
+.box rect{transition:fill .4s,opacity .4s,stroke .3s}
+.box,.ovh{cursor:pointer}
+.box:hover rect{stroke:#14c8dc;stroke-width:3}
+.ov{transition:opacity .4s}
+.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}@keyframes pop{from{transform:scale(.6);opacity:0}}
+.ovg{transform-box:fill-box;transform-origin:center}
+</style>
+<div class="tabs" id="tabs" role="toolbar" aria-label="Vistas por diapositiva"></div>
+<div class="stage">
+<svg id="dia" viewBox="0 30 1000 500" role="img" aria-label="Diagrama: sensores, caja del mundo digital con percepción, razonamiento, toma de decisiones y aprendizaje, y actuadores">
+<defs><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<text class="serif" x="62" y="290" font-size="21" fill="#222" text-anchor="middle" transform="rotate(-90 62 290)">Mundo Físico</text>
+<text class="serif" x="912" y="295" font-size="21" fill="#222" text-anchor="middle" transform="rotate(-90 912 295)">Mundo Físico</text>
+<rect x="98" y="198" width="38" height="216" fill="#eee" stroke="#888"/>
+<g id="sdots"></g>
+<rect x="826" y="198" width="38" height="216" fill="#eee" stroke="#888"/>
+<g id="adots"></g>
+<text class="serif" x="122" y="447" font-size="20" text-anchor="middle" fill="#222">Sensores</text>
+<text class="serif" x="845" y="452" font-size="20" text-anchor="middle" fill="#222">Actuadores</text>
+<g fill="#eee" stroke="#888"><path d="M143,252h18v-7l13,13-13,13v-7h-18z"/><path d="M143,344h18v-7l13,13-13,13v-7h-18z"/><path d="M790,250h18v-7l13,13-13,13v-7h-18z"/><path d="M790,344h18v-7l13,13-13,13v-7h-18z"/></g>
+<text id="mdig" class="serif ov" x="478" y="486" font-size="21" text-anchor="middle" fill="#222">Mundo Digital (Computadora)</text>
+<rect x="178" y="145" width="606" height="303" rx="42" fill="#454545"/>
+<text id="tTop" class="serif" x="588" y="181" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">Procesos deductivos/abductivos</text>
+<text id="tBot" class="serif" x="490" y="427" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">Procesos inductivos</text>
+<g id="parts"></g>
+<circle id="tok" r="9" fill="#14c8dc" filter="url(#gl)" opacity="0"/>
+<g fill="#fff" id="hArr"><path d="M349,240h20v-6l12,10-12,10v-6h-20z"/><path d="M566,240h20v-6l12,10-12,10v-6h-20z"/></g>
+<g id="vArr" fill="#eee" stroke="#999"></g>
+<g class="box" data-k="per" tabindex="0" role="button" aria-label="Percepción"><rect id="bper" x="200" y="208" width="137" height="72" rx="12" fill="#ececec"/><text x="268" y="251" font-size="18" text-anchor="middle" fill="#111">Percepción</text></g>
+<g class="box" data-k="raz" tabindex="0" role="button" aria-label="Razonamiento"><rect id="braz" x="394" y="208" width="161" height="72" rx="12" fill="#ececec"/><text x="474" y="251" font-size="18" text-anchor="middle" fill="#111">Razonamiento</text></g>
+<g class="box" data-k="dec" tabindex="0" role="button" aria-label="Toma de decisiones"><rect id="bdec" x="605" y="208" width="161" height="72" rx="12" fill="#ececec"/><text x="685" y="240" font-size="18" text-anchor="middle" fill="#111">Toma de</text><text x="685" y="262" font-size="18" text-anchor="middle" fill="#111">decisiones</text></g>
+<g class="box" data-k="apr" tabindex="0" role="button" aria-label="Aprendizaje"><rect id="bapr" x="200" y="325" width="576" height="66" rx="12" fill="#ececec"/><text id="tapr" x="488" y="365" font-size="20" text-anchor="middle" fill="#111">Aprendizaje</text></g>
+<g id="ov"></g>
+</svg>
+</div>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+.btn{min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:#0aa6b4;color:#fff;font-weight:700}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.warn{background:var(--red)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg .tab{min-height:40px;padding:6px 12px;font-size:15px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.card h2{font-size:22px;line-height:1.15;margin:0 0 10px}
+.card h3{font-size:17px;margin:14px 0 6px}
+.card p{margin:0 0 10px}
+.mut{color:var(--mut);font-size:14px}
+.st{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:4px 12px;padding:9px 10px;border-radius:10px;border-left:4px solid transparent;transition:background .3s,border-color .3s}
+.st.on{background:light-dark(#e6fafc,#16323a);border-left-color:var(--cyan)}
+.st.on.out{background:light-dark(#fff1e0,#3a2a16);border-left-color:var(--org)}
+.st b{font-size:15px}.st span.p{display:block;font-size:12.5px;color:var(--mut);font-style:italic}
+.st code{font:13.5px/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:var(--ink)}
+@media(max-width:520px){.st{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="ctl">
+<button class="btn" id="play">❚❚ Pausa</button>
+<button class="btn ghost" id="step">Paso ▸</button>
+<span class="mut" style="margin-left:4px">Ejemplo:</span>
+<div class="seg" id="scen"></div>
+</div>
+<div class="grid">
+<div class="card"><h2>Recorrido de los datos</h2><div id="trace"></div><p class="mut" style="margin-top:8px">Los ejemplos son ilustrativos, pensados para la explicación en clase.</p></div>
+<div class="card" id="panel" aria-live="polite"></div>
+</div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// sensores y actuadores
+const sd=[],ad=[];
+for(let i=0;i<6;i++){sd.push(el('circle',{cx:117,cy:226+i*30,r:9,fill:'#14c8dc',stroke:'#0a7d88'},$('#sdots')));ad.push(el('circle',{cx:845,cy:226+i*30,r:9,fill:'#f39a2b',stroke:'#a85f0d'},$('#adots')))}
+const VX=[268,474,685];
+for(const x of VX)el('path',{d:`M${x},286 l-9,9 h5 v20 h-5 l9,9 9,-9 h-5 v-20 h5z`},$('#vArr'));
+
+// escenarios
+const SC={
+ coche:{n:'Coche autónomo',d:{
+  sen:'Cámara 1920×1080 px · LIDAR 64 haces · 42 km/h → [0.12, 0.87, 0.33, 0.05, …]',
+  per:'peatón (0.97) a 18 m · paso de cebra · semáforo verde',
+  raz:'peatón(p1) ∧ en_paso_cebra(p1) ⇒ ceder_paso(p1)',
+  dec:'Plan: reducir a 15 km/h y detenerse antes del paso',
+  act:'freno = 35 % · volante = 0° · acelerador = 0 %',
+  apr:'Detector de peatones entrenado con millones de imágenes etiquetadas'}},
+ voz:{n:'Asistente de voz',d:{
+  sen:'Micrófono 16 kHz · 3 s → 48 000 muestras [0.01, −0.04, 0.12, …]',
+  per:'Texto: «pon una alarma a las siete» · intención: crear_alarma',
+  raz:'Son las 21:10 ⇒ «las siete» = mañana 07:00',
+  dec:'Crear alarma 07:00 y confirmar en voz alta',
+  act:'Altavoz: «Alarma puesta para mañana a las 7»',
+  apr:'Modelo de voz a texto que se adapta a tu acento'}},
+ robot:{n:'Robot de almacén',d:{
+  sen:'Cámara de profundidad 640×480 · sensor de fuerza en la pinza',
+  per:'caja 30×20 cm en (1.2 m, 0.4 m) · etiqueta: SKU-418',
+  raz:'pedido #418 incluye SKU-418 ∧ ruta libre ⇒ recoger',
+  dec:'Agarrar por los laterales y llevar a la cinta 3',
+  act:'motores del brazo: trayectoria de 6 ejes · pinza = 12 N',
+  apr:'Aprende a agarrar objetos nuevos por ensayo y error (refuerzo)'}}
+};
+const ST=[['sen','Sensores','Codificación'],['per','Percepción','Reconocimiento de patrones'],['raz','Razonamiento','Conceptualización'],['dec','Toma de decisiones','Deducción / planificación'],['act','Actuadores','Control automático'],['apr','Aprendizaje','Procesos inductivos']];
+let sc='coche';
+$('#scen').innerHTML=Object.entries(SC).map(([k,v])=>`<button class="tab" data-s="${k}" aria-pressed="${k===sc}">${v.n}</button>`).join('');
+$('#scen').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;sc=b.dataset.s;for(const t of $('#scen').children)t.setAttribute('aria-pressed',t===b);drawTrace()};
+let stage='sen';
+function drawTrace(){const d=SC[sc].d;$('#trace').innerHTML=ST.map(([k,n,p])=>`<div class="st ${k===stage?'on':''} ${k==='act'?'out':''}"><div><b>${n}</b><span class="p">${p}</span></div><code>${esc(d[k])}</code></div>`).join('')}
+
+// recorrido del pulso (polilínea)
+const PIPE=[[117,258,'sen'],[176,258,'sen'],[268,244,'per'],[474,244,'raz'],[685,244,'dec'],[808,256,'act'],[845,256,'act']];
+const segL=[];let tot=0;for(let i=1;i<PIPE.length;i++){const l=Math.hypot(PIPE[i][0]-PIPE[i-1][0],PIPE[i][1]-PIPE[i-1][1]);segL.push(l);tot+=l}
+function at(pts,f){let d=f*pts.L,i=0;while(i<pts.s.length-1&&d>pts.s[i]){d-=pts.s[i];i++}const a=pts.p[i],b=pts.p[i+1],u=Math.min(1,d/pts.s[i]);return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,i]}
+const poly=p=>{const s=[];let L=0;for(let i=1;i<p.length;i++){const l=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);s.push(l);L+=l}return{p,s,L}};
+const pipe=poly(PIPE);
+// pausas dentro de cada caja: tiempo extra en los vértices
+let tf=0,hold=0,playing=true,stepTarget=null;
+const tok=$('#tok');
+
+// partículas genéricas
+let parts=[];const pl=$('#parts');
+function spawn(pts,color,dur,opt={}){const c=el('circle',{r:opt.r||5,fill:color},pl);parts.push({c,pts:poly(pts),t:0,dur,bounce:opt.bounce,onHit:opt.onHit});}
+
+// vistas
+const V={
+ s12:{tab:'Arquitectura',t:'Arquitectura de un sistema inteligente (físico)',l:'Los datos entran por los sensores, se transforman en el mundo digital y salen como acciones por los actuadores. El aprendizaje alimenta a los otros tres procesos.'},
+ s14:{tab:'Procesos',t:'Procesos en un sistema inteligente',l:'Cada flecha del diagrama es una transformación: de señal física a números, de números a conceptos, de conceptos a acciones.'},
+ s16:{tab:'Percepción',t:'Percepción',l:'La percepción convierte señales en bruto (píxeles, muestras de audio, presiones) en objetos y etiquetas que el resto del sistema puede usar.'},
+ s22:{tab:'Deductivo',t:'Los dos grandes paradigmas de la IA: deductivo',l:'Los procesos deductivos razonan y deciden a partir de símbolos, reglas, lógica y estadística: conocimiento explícito que se puede leer y justificar.'},
+ s23:{tab:'Inductivo',t:'Los dos grandes paradigmas de la IA: inductivo',l:'Los procesos inductivos aprenden modelos a partir de datos (data-driven): números, álgebra lineal, derivación automática y optimización.'},
+ s24:{tab:'Integración',t:'Falta de integración entre sistemas rápido y lento',l:'Lo simbólico (lento, sistema 2) y lo numérico (rápido, sistema 1) hablan lenguajes distintos: las flechas entre aprendizaje y razonamiento o decisión están rotas.'},
+ s25:{tab:'LLMs',t:'Modelos extensos de lenguaje (LLMs)',l:'Los LLM y las técnicas actuales tienden puentes entre el aprendizaje numérico y el razonamiento y la decisión. Pulsa cada puente.'}
+};
+const KEYS=Object.keys(V);
+$('#tabs').innerHTML=KEYS.map(k=>`<button class="tab" data-v="${k}"><small>${k.slice(1)}</small>${V[k].tab}</button>`).join('');
+$('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(b)go(b.dataset.v)};
+
+const B={per:$('#bper'),raz:$('#braz'),dec:$('#bdec'),apr:$('#bapr')};
+const ov=$('#ov');
+function bubble(x,y,w,h,tail,lines,k,ell){
+  const g=el('g',{class:'ovh ovg pop','data-k':k,tabindex:0,role:'button','aria-label':lines.join(' ')},ov);
+  if(ell){el('ellipse',{cx:x+w/2,cy:y+h/2,rx:w/2,ry:h/2,fill:'#fff',stroke:'#444','stroke-width':1.4},g)}
+  else el('rect',{x,y,width:w,height:h,rx:12,fill:'#fff',stroke:'#444','stroke-width':1.4},g);
+  const [a,b,c]=tail;el('path',{d:`M${a[0]},${a[1]} L${b[0]},${b[1]} L${c[0]},${c[1]}`,fill:'#fff',stroke:'#444','stroke-width':1.4},g);
+  el('path',{d:`M${a[0]},${a[1]} L${c[0]},${c[1]}`,stroke:'#fff','stroke-width':3},g);
+  lines.forEach((t,i)=>{el('text',{x:x+w/2,y:y+h/2+(i-(lines.length-1)/2)*22+7,'text-anchor':'middle','font-size':19,'font-style':'italic',fill:'#222',class:'serif'},g).textContent=t});
+  return g;
+}
+function tag(x,y,w,txt,k,extra={}){const g=el('g',{class:'ovh ovg pop','data-k':k,tabindex:0,role:'button','aria-label':txt},ov);el('rect',{x,y,width:w,height:30,fill:'#fdeec4',stroke:'#7a6a3a','stroke-dasharray':'2 2',...extra},g);el('text',{x:x+w/2,y:y+20,'text-anchor':'middle','font-size':15,fill:'#222'},g).textContent=txt;return g}
+function cross(x,y){const g=el('g',{class:'ovg pop'},ov);for(const d of [`M${x-12},${y-12}L${x+12},${y+12}`,`M${x+12},${y-12}L${x-12},${y+12}`])el('path',{d,stroke:'#e2231a','stroke-width':7,'stroke-linecap':'round'},g)}
+
+let view='s12',demoTick=null;
+function go(v){
+  if(!V[v])v='s12';view=v;
+  for(const t of $('#tabs').children)t.setAttribute('aria-pressed',t.dataset.v===v);
+  $('#ttl').textContent=V[v].t;$('#lead').textContent=V[v].l;
+  try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}
+  ov.innerHTML='';demoTick=null;
+  const fill={per:'#ececec',raz:'#ececec',dec:'#ececec',apr:'#ececec'},op={per:1,raz:1,dec:1,apr:1};
+  $('#tTop').textContent='Procesos deductivos/abductivos';$('#tBot').textContent='Procesos inductivos';$('#tapr').textContent='Aprendizaje';$('#mdig').style.opacity=1;
+  for(const a of $('#vArr').children)a.style.opacity=1;
+  if(v==='s14'){
+    bubble(140,128,168,48,[[170,176],[152,210],[200,176]],['Codificación'],'cod');
+    bubble(330,118,200,48,[[350,166],[330,215],[390,166]],['Conceptualización'],'con');
+    bubble(706,118,196,66,[[770,184],[790,214],[810,184]],['Control','automático'],'ctl');
+    bubble(176,420,172,62,[[220,420],[262,368],[260,420]],['Reconocimiento','de Patrones'],'pat');
+    $('#tTop').textContent='Procesos deductivos';
+  }
+  if(v==='s16'){fill.per='#fdecc0';op.raz=op.dec=.3;op.apr=.7;for(const a of [...$('#vArr').children].slice(1))a.style.opacity=.25}
+  if(v==='s22'){fill.raz=fill.dec='#fde1c6';op.apr=.45;op.per=.75;$('#tTop').textContent='Procesos Deductivos';bubble(690,40,260,86,[[730,120],[700,165],[770,124]],['Basado en símbolos,','reglas, lógica','y estadística'],'b22',true)}
+  if(v==='s23'){fill.apr='#fde1c6';op.raz=op.dec=.6;$('#tBot').textContent='Procesos Inductivos';$('#tapr').textContent='Aprendizaje: de datos a modelos (data-driven)';$('#mdig').style.opacity=0;bubble(560,446,300,80,[[655,452],[640,392],[700,452]],['Números, álgebra lineal,','derivación automática','y optimización'],'b23',true)}
+  if(v==='s24'||v==='s25'){
+    $('#tTop').textContent='Procesos deductivos (simbólico)';$('#tBot').textContent='Procesos inductivos (numéricos)';
+    el('rect',{x:384,y:194,width:392,height:100,fill:'none',stroke:'#ddd','stroke-dasharray':'2 3'},ov);
+  }
+  if(v==='s24'){cross(474,303);cross(685,303);const g=el('g',{class:'ovh','data-k':'rl',tabindex:0,role:'button','aria-label':'Aprendizaje por refuerzo'},ov);el('rect',{x:598,y:333,width:160,height:52,fill:'#fff',stroke:'#555','stroke-dasharray':'2 3'},g);el('text',{x:678,y:355,'text-anchor':'middle','font-size':14.5,fill:'#222'},g).textContent='Aprendizaje por';el('text',{x:678,y:375,'text-anchor':'middle','font-size':14.5,fill:'#222'},g).textContent='refuerzo';$('#tapr').setAttribute('x',420)}
+  else $('#tapr').setAttribute('x',488);
+  if(v==='s25'){$('#tapr').setAttribute('x',330);
+    tag(216,296,156,'Deep Learning','dl');tag(395,296,158,'LLMs (reasoning)','llm');tag(614,296,160,'Agentic AI','ag');tag(500,268,160,'Neuro-simbólico','ns',{height:27});}
+  for(const k in B){B[k].setAttribute('fill',fill[k]);B[k].parentNode.style.opacity=op[k]}
+  PANEL[v]();
+}
+
+// panel por vista
+const P=$('#panel');
+const INFO={
+ per:['Percepción','Convierte la señal de los sensores en algo con significado: objetos, palabras, posiciones. Hoy se resuelve casi siempre con redes neuronales (visión, voz).'],
+ raz:['Razonamiento','Combina lo percibido con el conocimiento del sistema para sacar conclusiones: deducir, explicar (abducción), predecir.'],
+ dec:['Toma de decisiones','Elige qué hacer: planifica una secuencia de acciones que lleve al objetivo, teniendo en cuenta costes y riesgos.'],
+ apr:['Aprendizaje','Ajusta los demás procesos con la experiencia: mejora la percepción, el conocimiento y las decisiones a partir de datos.'],
+ cod:['Codificación','Paso del mundo físico al digital: la luz, el sonido o la presión se convierten en números (píxeles, muestras, lecturas). Aún no hay significado, solo señal.'],
+ con:['Conceptualización','De los patrones percibidos a conceptos: «esta mancha de píxeles es un peatón». A partir de aquí se puede razonar con símbolos.'],
+ ctl:['Control automático','La decisión se traduce en órdenes continuas para los motores (frenar un 35 %, girar 3°), corrigiendo en bucle cerrado con lo que miden los sensores.'],
+ pat:['Reconocimiento de patrones','Lo aprendido de los datos alimenta la percepción: el modelo entrenado reconoce en la señal patrones que ha visto antes (caras, palabras, objetos).'],
+ b22:['Paradigma deductivo','Conocimiento explícito en forma de reglas y modelos lógicos o estadísticos. Ventaja: cada conclusión se puede justificar (caja blanca). Inconveniente: alguien tiene que escribir las reglas.'],
+ b23:['Paradigma inductivo','Los modelos se ajustan a los datos minimizando un error con descenso de gradiente. Ventaja: aprende lo que nadie sabe escribir como regla. Inconveniente: cuesta explicar por qué decide (caja negra).'],
+ rl:['Aprendizaje por refuerzo','El agente actúa, el entorno le devuelve una recompensa o un castigo, y aprende qué acciones convienen. Une aprendizaje y decisión, pero por ensayo y error, sin razonamiento explícito.'],
+ dl:['Deep Learning','Une los datos con la percepción: las redes profundas aprenden ellas mismas las representaciones (bordes, formas, fonemas) en lugar de programarlas a mano.'],
+ llm:['LLMs (reasoning)','Un modelo numérico que produce razonamientos en lenguaje natural, paso a paso. Es razonamiento aprendido de textos, no deducción lógica garantizada: puede equivocarse o alucinar.'],
+ ag:['Agentic AI','El LLM no solo responde: decide acciones (buscar, ejecutar código, usar herramientas), observa el resultado y vuelve a planificar en un bucle.'],
+ ns:['Neuro-simbólico','Combina redes neuronales (aprender de datos) con representaciones simbólicas (reglas, lógica) para razonar con garantías y explicaciones.']
+};
+function info(k,extra=''){const [t,d]=INFO[k];P.innerHTML=`<h2>${t}</h2><p>${d}</p>${extra}<p class="mut">Pulsa otra parte del diagrama para cambiar la explicación.</p>`}
+
+const PANEL={
+ s12(){P.innerHTML=`<h2>Un ciclo percepción → acción</h2><p>Observa el pulso: entra como señal por los <b style="color:#0a9fb0">sensores</b>, atraviesa los tres procesos y sale por los <b style="color:#d07a10">actuadores</b>. La tabla de la izquierda muestra qué forma tienen los datos en cada etapa.</p><p>Arriba están los procesos <b>deductivos/abductivos</b> (razonar y decidir) y abajo los <b>inductivos</b> (aprender). Las flechas dobles indican que el aprendizaje mejora a los demás y se nutre de ellos.</p><p class="mut">¿Thinking slow vs. fast? Lo de arriba se parece al sistema 2; el aprendizaje y los automatismos, al sistema 1 (slide 11).</p>`},
+ s14(){P.innerHTML=`<h2>Cuatro transformaciones</h2><p>Pulsa los bocadillos del diagrama: <b>Codificación</b>, <b>Conceptualización</b>, <b>Control automático</b> y <b>Reconocimiento de patrones</b>. En la tabla de la izquierda cada etapa lleva debajo el nombre de su proceso.</p><p>La idea clave: la información cambia de forma a lo largo del camino. Entra como números sin significado, se vuelve símbolos con los que se razona y sale de nuevo como números (órdenes para los motores).</p>`},
+ s16(){
+  const M={vis:['Visión','Reconocimiento de objetos'],voz:['Voz','Transcripción de voz a texto'],tac:['Tacto','Reconocimiento de objetos'],otr:['Otros','Distancia, presión, temperatura…']};
+  P.innerHTML=`<h2>Percepción: de la señal al significado</h2><div class="seg" id="mods">${Object.entries(M).map(([k,v],i)=>`<button class="tab" data-m="${k}" aria-pressed="${i==0}">${v[0]}</button>`).join('')}</div><h3 id="mt"></h3><svg id="msv" viewBox="0 0 420 170" style="width:100%;height:auto;background:light-dark(#f6f7f9,#11161d);border-radius:12px"></svg><p style="margin-top:10px"><span class="mut">Señal en bruto → </span><b id="mout">…</b></p><p class="mut">Ejemplo con un detector real (YOLO) en la slide 17.</p>`;
+  const sv=$('#msv');let m='vis';
+  const run=k=>{m=k;$('#mt').textContent=M[k][0]+': '+M[k][1].toLowerCase();for(const b of $('#mods').children)b.setAttribute('aria-pressed',b.dataset.m===k);sv.innerHTML='';$('#mout').textContent='…';let t=0;const out={vis:'persona (0.94) · posición: centro',voz:'«pon una alarma a las siete»',tac:'objeto blando y redondo → ¿una fruta?',otr:'obstáculo a 0,8 m a la izquierda'}[k];
+   const g=el('g',{},sv);
+   if(k==='vis'){const pic=['0001111000','0001111000','0001111000','0000110000','0111111110','0000110000','0000110000','0001001000','0010000100','0100000010'];pic.forEach((r,y)=>[...r].forEach((c,x)=>{const v=c==='1'?.85+Math.random()*.1:Math.random()*.25;el('rect',{x:20+x*15,y:10+y*15,width:14,height:14,fill:`rgba(20,40,60,${v})`},g)}));
+     const sc=el('rect',{x:20,y:10,width:150,height:3,fill:'#14c8dc'},sv);const bb=el('rect',{x:33,y:8,width:124,height:154,fill:'none',stroke:'#f39a2b','stroke-width':3,opacity:0},sv);const lb=el('text',{x:200,y:90,'font-size':22,'font-weight':700,fill:'#f39a2b',opacity:0},sv);lb.textContent='persona 0.94';
+     demoTick=dt=>{t+=dt;sc.setAttribute('y',10+Math.min(147,(t%3)/1.5*147));const on=t>1.5;bb.setAttribute('opacity',on?1:0);lb.setAttribute('opacity',on?1:0);if(on)$('#mout').textContent=out}}
+   else if(k==='voz'){const bars=[];for(let i=0;i<60;i++)bars.push(el('rect',{x:10+i*6.7,y:60,width:4,height:2,fill:'#14c8dc',rx:2},g));const words='pon una alarma a las siete'.split(' ');
+     demoTick=dt=>{t+=dt;const T=t%5;bars.forEach((b,i)=>{const a=i/60*3.5<T?Math.abs(Math.sin(i*.9+t*9))*(.3+.7*Math.abs(Math.sin(i*.31)))*50+2:2;b.setAttribute('height',a);b.setAttribute('y',75-a/2)});const n=Math.min(words.length,Math.floor(T/3.5*words.length));$('#mout').textContent=n?'«'+words.slice(0,n).join(' ')+(n<words.length?'…':'»'):'…'}}
+   else if(k==='tac'){const cells=[];for(let y=0;y<7;y++)for(let x=0;x<7;x++){const d=Math.hypot(x-3,y-3.2);cells.push([el('rect',{x:20+x*21,y:10+y*21,width:19,height:19,rx:3,fill:'#eee'},g),Math.max(0,1-d/3.4)])}
+     el('text',{x:190,y:40,'font-size':14,fill:'#888'},sv).textContent='Matriz de presión (pinza)';
+     demoTick=dt=>{t+=dt;const s=Math.min(1,(t%4)/2);cells.forEach(([r,v])=>r.setAttribute('fill',`rgba(243,154,43,${(v*s).toFixed(2)})`));$('#mout').textContent=s>=1?out:'presionando… '+Math.round(s*12)+' N'}}
+   else{const cx=210,cy=160;const rays=[];for(let i=0;i<13;i++){const a=Math.PI*(1-i/12),d=i<4?60:i>9?130:140;rays.push([el('line',{x1:cx,y1:cy,x2:cx,y2:cy,stroke:'#14c8dc','stroke-width':2},g),a,d])}el('circle',{cx,cy,r:7,fill:'#333'},g);
+     demoTick=dt=>{t+=dt;const s=(t%3)/1.2;rays.forEach(([l,a,d],i)=>{const r=Math.min(d,s*150);l.setAttribute('x2',cx+Math.cos(a)*r);l.setAttribute('y2',cy-Math.sin(a)*r);l.setAttribute('stroke',d<100&&s*150>d?'#e2453a':'#14c8dc')});$('#mout').textContent=s>1?out:'midiendo distancias…'}}
+  };
+  $('#mods').onclick=e=>{const b=e.target.closest('.tab');if(b)run(b.dataset.m)};run('vis');
+ },
+ s22(){
+  const facts0=['peatón(p1)','en_paso_cebra(p1)','semáforo(verde)','velocidad(alta)'];
+  const R=[[['peatón(p1)','en_paso_cebra(p1)'],'prioridad(p1)'],[['prioridad(p1)'],'ceder_paso(p1)'],[['ceder_paso(p1)','velocidad(alta)'],'frenar(fuerte)'],[['semáforo(rojo)'],'detenerse']];
+  let F=[...facts0],fired=[];
+  P.innerHTML=`<h2>Inferencia con reglas</h2><p>Los <b>hechos</b> llegan de la percepción; la <b>base de conocimiento</b> la escribe una persona. El motor aplica reglas hasta llegar a una decisión.</p><h3>Base de conocimiento</h3><div id="rules"></div><h3>Hechos</h3><div id="facts" style="display:flex;flex-wrap:wrap;gap:6px"></div><div class="ctl"><button class="btn" id="inf">Aplicar regla ▸</button><button class="btn ghost" id="rst">Reiniciar</button></div><p id="why" class="mut"></p>`;
+  const draw=(nw)=>{$('#rules').innerHTML=R.map(([p,c],i)=>`<div style="font:14px/1.7 ui-monospace,Menlo,monospace;padding:2px 8px;border-radius:8px;${fired.includes(i)?'background:light-dark(#fde1c6,#4a3420)':''}">R${i+1}: ${p.join(' ∧ ')} → ${c}${fired.includes(i)?' ✓':''}</div>`).join('');$('#facts').innerHTML=F.map(f=>`<span style="font:14px ui-monospace,Menlo,monospace;padding:4px 10px;border-radius:999px;border:1.5px solid ${f===nw?'#f39a2b':'var(--line)'};${f===nw?'background:light-dark(#fff1e0,#3a2a16)':''}">${f}</span>`).join('')};
+  draw();
+  $('#inf').onclick=()=>{const i=R.findIndex(([p,c],j)=>!fired.includes(j)&&p.every(x=>F.includes(x))&&!F.includes(c));if(i<0){$('#why').innerHTML='No se puede aplicar ninguna regla más. R4 nunca se dispara porque el semáforo está en verde. <b>Decisión: frenar(fuerte)</b>, con su justificación completa: R1 → R2 → R3.';spawn([[685,244],[808,256],[845,256]],'#f39a2b',1);return}fired.push(i);F.push(R[i][1]);draw(R[i][1]);$('#why').textContent=`R${i+1} se dispara porque ${R[i][0].join(' y ')} ${R[i][0].length>1?'son ciertos':'es cierto'}.`;spawn([[474,244],[600,244],[685,244]],'#f39a2b',.8)};
+  $('#rst').onclick=()=>{F=[...facts0];fired=[];draw();$('#why').textContent=''};
+ },
+ s23(){
+  const pts=[[1,2.1],[2,2.4],[2.5,3.4],[3,3.2],[4,4.6],[4.5,4.4],[5,5.3],[6,5.6],[6.5,6.6],[7,6.4],[8,7.6],[9,8.1]];
+  let w=0,b=0,ep=0,run=false,hist=[];
+  P.innerHTML=`<h2>De datos a modelo</h2><p>El modelo es una recta <b>y = w·x + b</b>. Entrenar es buscar <b>w</b> y <b>b</b> que minimizan el error, bajando por el gradiente (derivadas) poco a poco.</p><svg id="gd" viewBox="0 0 420 220" style="width:100%;height:auto;background:light-dark(#f6f7f9,#11161d);border-radius:12px"></svg><div class="ctl"><button class="btn" id="tr">▶ Entrenar</button><button class="btn ghost" id="rs">Reiniciar</button></div><p style="font:14px ui-monospace,Menlo,monospace" id="gv"></p><p class="mut">Datos de ejemplo. Una red neuronal hace lo mismo con millones de pesos en lugar de dos.</p>`;
+  const sv=$('#gd'),X=x=>30+x*28,Y=y=>190-y*20;
+  el('line',{x1:30,y1:190,x2:290,y2:190,stroke:'#999'},sv);el('line',{x1:30,y1:190,x2:30,y2:10,stroke:'#999'},sv);
+  for(const [x,y] of pts)el('circle',{cx:X(x),cy:Y(y),r:5,fill:'#14c8dc'},sv);
+  const ln=el('line',{stroke:'#f39a2b','stroke-width':3},sv);
+  el('text',{x:310,y:24,'font-size':12,fill:'#888'},sv).textContent='error (loss)';
+  el('rect',{x:310,y:30,width:100,height:80,fill:'none',stroke:'#ccc'},sv);const lc=el('polyline',{fill:'none',stroke:'#e2453a','stroke-width':2},sv);
+  const loss=()=>pts.reduce((s,[x,y])=>s+(w*x+b-y)**2,0)/pts.length;
+  const draw=()=>{ln.setAttribute('x1',X(0));ln.setAttribute('y1',Y(b));ln.setAttribute('x2',X(9.3));ln.setAttribute('y2',Y(w*9.3+b));const L=loss();$('#gv').textContent=`época ${ep} · w = ${w.toFixed(3)} · b = ${b.toFixed(3)} · error = ${L.toFixed(3)}`;const m=hist[0]||1;lc.setAttribute('points',hist.map((h,i)=>`${310+i/Math.max(1,hist.length-1)*100},${110-h/m*78}`).join(' '))};
+  hist.push(loss());draw();
+  const stepGD=()=>{let gw=0,gb=0;for(const [x,y] of pts){const e=w*x+b-y;gw+=2*e*x;gb+=2*e}w-=.006*gw/pts.length;b-=.03*gb/pts.length;ep++;if(ep%3==0)hist.push(loss())};
+  let acc=0;demoTick=dt=>{if(!run)return;acc+=dt;while(acc>.03){acc-=.03;stepGD()}draw();if(ep%15==0)spawn([[488,330],[474,300],[474,282]],'#f39a2b',.6,{r:4});if(ep>=600){run=false;$('#tr').textContent='▶ Entrenar'}};
+  $('#tr').onclick=()=>{run=!run;$('#tr').textContent=run?'❚❚ Pausa':'▶ Entrenar'};
+  $('#rs').onclick=()=>{w=0;b=0;ep=0;hist=[loss()];run=false;$('#tr').textContent='▶ Entrenar';draw()};
+ },
+ s24(){
+  P.innerHTML=`<h2>Dos lenguajes que no se entienden</h2><p>Lo que sale de una red neuronal es un <b>vector de números</b>:</p><p style="font:15px ui-monospace,Menlo,monospace;background:light-dark(#e6fafc,#16323a);padding:8px 12px;border-radius:8px">[0.91, 0.03, 0.06, −1.27, 0.44, …]</p><p>Lo que espera un razonador lógico son <b>símbolos con significado</b>:</p><p style="font:15px ui-monospace,Menlo,monospace;background:light-dark(#fff1e0,#3a2a16);padding:8px 12px;border-radius:8px">peatón(p1) ∧ en_paso_cebra(p1)</p><div class="ctl"><button class="btn warn" id="snd">Enviar del aprendizaje al razonamiento</button></div><p id="res" class="mut"></p><p>El <b>aprendizaje por refuerzo</b> (recuadro punteado) es la excepción: conecta aprendizaje y acción mediante recompensas, pero sin razonamiento explícito.</p>`;
+  $('#snd').onclick=()=>{for(const x of [474,685])for(let i=0;i<3;i++)setTimeout(()=>spawn([[x,330],[x,306],[x,330]],'#e2453a',.9,{r:6}),i*160);$('#res').textContent='Rebota: el razonador no sabe qué significa cada número, y la red no puede usar las reglas para justificar ni corregir su salida. Sistema rápido (numérico) y sistema lento (simbólico) quedan desconectados.'};
+ },
+ s25(){
+  P.innerHTML=`<h2>Puentes entre lo numérico y lo simbólico</h2><div class="seg" id="br">${[['dl','Deep Learning'],['llm','LLMs (reasoning)'],['ag','Agentic AI'],['ns','Neuro-simbólico']].map(([k,n])=>`<button class="tab" data-b="${k}">${n}</button>`).join('')}</div><div id="bri" style="margin-top:12px"><p>Elige un puente (aquí o en el diagrama) para ver qué conecta.</p></div><p class="mut">Ninguno cierra del todo la brecha: los LLM razonan «por aprendizaje», no con garantías lógicas.</p>`;
+  $('#br').onclick=e=>{const b=e.target.closest('.tab');if(b)bridge(b.dataset.b)};
+ }
+};
+const BR={dl:[[268,332],[268,282]],llm:[[474,332],[474,282]],ag:[[685,332],[685,282],[685,250],[808,256],[845,256]],ns:[[474,332],[580,282],[685,282]]};
+function bridge(k){if(view!=='s25')return;for(const b of $('#br').children)b.setAttribute('aria-pressed',b.dataset.b===k);$('#bri').innerHTML=`<h3>${INFO[k][0]}</h3><p>${INFO[k][1]}</p>`;for(let i=0;i<5;i++)setTimeout(()=>spawn(BR[k],'#e0b100',1.1,{r:5}),i*200)}
+
+// clics en el diagrama
+function hit(g){const k=g.dataset.k;if(!k)return;if(view==='s25'&&BR[k]){bridge(k);return}if(INFO[k])info(k)}
+$('#dia').addEventListener('click',e=>{const g=e.target.closest('[data-k]');if(g)hit(g)});
+$('#dia').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const g=e.target.closest('[data-k]');if(g){e.preventDefault();hit(g)}});
+
+// controles
+$('#play').onclick=()=>{playing=!playing;$('#play').textContent=playing?'❚❚ Pausa':'▶ Reanudar'};
+const STOPS=[0,2,3,4,5];// índices de vértice donde se detiene el paso a paso
+$('#step').onclick=()=>{playing=false;$('#play').textContent='▶ Reanudar';const [, , i]=at(pipe,tf);const nx=PIPE.findIndex((p,j)=>j>i&&[2,3,4,6].includes(j));stepTarget=nx<0?2:nx;if(nx<0)tf=0};
+
+// bucle
+let last=performance.now();
+const vfrac=[];{let d=0;vfrac.push(0);for(const l of segL){d+=l;vfrac.push(d/tot)}}
+function tick(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(stepTarget!==null){tf=Math.min(vfrac[stepTarget],tf+dt*.6);if(tf>=vfrac[stepTarget])stepTarget=null}
+  else if(playing&&!reduce){if(hold>0)hold-=dt;else{const prev=tf;tf+=dt*.22;for(const j of [2,3,4])if(prev<vfrac[j]&&tf>=vfrac[j]){tf=vfrac[j];hold=1.1;if(j===2&&view!=='s22'&&view!=='s24')spawn([[268,282],[268,330]],'#14c8dc',.7,{r:4})}if(tf>=1){tf=0;hold=.8}}}
+  const [x,y,i]=at(pipe,tf);tok.setAttribute('cx',x);tok.setAttribute('cy',y);tok.setAttribute('opacity',1);
+  tok.setAttribute('fill',i>=4?'#f39a2b':i>=1?'#ffffff':'#14c8dc');
+  const s=PIPE[Math.min(PIPE.length-1,i+(tf>=vfrac[i+1]-1e-6?1:0))][2];
+  if(s!==stage){stage=s;drawTrace();for(const k of ['per','raz','dec'])B[k].setAttribute('stroke',k===stage?'#14c8dc':'none'),B[k].setAttribute('stroke-width',k===stage?4:0)}
+  sd.forEach((c,j)=>c.setAttribute('r',stage==='sen'?9+Math.sin(now/150+j)*1.5:9));
+  ad.forEach((c,j)=>c.setAttribute('r',stage==='act'?9+Math.sin(now/150+j)*1.5:9));
+  if(demoTick)demoTick(dt);
+  parts=parts.filter(o=>{o.t+=dt/o.dur;if(o.t>=1){o.c.remove();return false}const [px,py]=at(o.pts,o.t);o.c.setAttribute('cx',px);o.c.setAttribute('cy',py);o.c.setAttribute('opacity',Math.min(1,Math.sin(o.t*Math.PI)*2).toFixed(2));return true});
+  requestAnimationFrame(tick);
+}
+B.per.setAttribute('stroke','none');
+drawTrace();go(location.hash.slice(1));
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h!==view)go(h)});
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
