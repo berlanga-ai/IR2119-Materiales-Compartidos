@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¿Qué capacidades intelectuales humanas?</title>
+<meta name="claude:search" content="Juego de arrastrar y soltar para clase: el estudiante asigna etiquetas de capacidades intelectuales (lenguaje, razonamiento, percepción, planificación, decisiones, aprendizaje, resolución, memoria, cognición) a cuatro hitos de la IA: ELIZA, CAPTCHA, ChatGPT y ARC-AGI. Cada intento explica por qué es correcto o por qué no se puede asignar, y al final calcula una nota con aciertos, errores y omisiones. Parecido a un ejercicio de emparejar o una tabla para rellenar.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: juego de clase, claro y justo; cada respuesta enseña algo
+   IDEA: la tabla de la slide 9 convertida en un tablero donde se colocan fichas
+   PICTURE: la tabla grande con sus cuatro sistemas y las fichas cian debajo, como en la diapositiva
+   COLOUR and TYPE: blanco, ink, cian de las fichas, verde acierto, rojo alarma; Inter
+   LAYOUT: marcador, tabla, fichas, mensaje de feedback; al final, nota y repaso */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#12161c);--ink:light-dark(#1a1d22,#e9ecf1);--mut:light-dark(#5b6270,#9aa3b2);--card:light-dark(#fff,#1b2129);--line:light-dark(#d5d9e0,#2f3845);--chip:#18e4ee;--ok:#16a34a;--bad:#dc2626;--link:light-dark(#0b8a99,#4fd4e2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0 0 6px;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 16px;max-width:72ch}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>¿Qué capacidades intelectuales humanas?</h1>
+<p class="sub">Arrastra cada etiqueta hasta el sistema que pone a prueba o demuestra esa capacidad. Si una etiqueta no encaja, volverá a su sitio con la explicación. También puedes pulsar una etiqueta y después la fila.</p>
+
+<style>
+.score{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.pill{display:flex;align-items:baseline;gap:8px;padding:8px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.pill b{font-size:22px;font-variant-numeric:tabular-nums}
+.pill.ok b{color:var(--ok)}.pill.bad b{color:var(--bad)}
+.board{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(150px,240px) minmax(0,1fr);border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.sys{padding:14px 16px;border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:2px}
+.sys .nm{font-size:24px;color:var(--link);text-decoration:underline;text-underline-offset:3px;font-weight:500;background:none;border:0;padding:0;text-align:left}
+.sys .nm sup{font-size:13px;color:var(--ink);text-decoration:none;display:inline-block;margin-left:2px}
+.sys .ds{font-size:13px;color:var(--mut);display:none;margin-top:4px}
+.sys.open .ds{display:block}
+.zone{min-height:78px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-content:center;transition:background .2s;border:0;background:transparent;text-align:left;width:100%}
+.zone.hot{background:light-dark(#e3fbfd,#123540)}
+.zone.sel{background:light-dark(#f2fdfe,#14262d);outline:2px dashed var(--link);outline-offset:-6px}
+.zone .ph{color:var(--mut);font-size:14px;font-style:italic}
+.zone.shake{animation:sh .45s;background:light-dark(#fde8e8,#3a1717)}
+@keyframes sh{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.sys{border-right:0;border-bottom:1px dashed var(--line);padding-bottom:8px}}
+</style>
+<div class="score" aria-live="polite">
+<div class="pill ok"><b id="nOk">0</b>aciertos</div>
+<div class="pill bad"><b id="nBad">0</b>errores</div>
+<div class="pill"><b id="nLeft">12</b>etiquetas por colocar</div>
+</div>
+<div class="board" id="board"></div>
+
+<style>
+.pool{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:20px 0 14px;min-height:56px}
+.chip{min-width:132px;min-height:46px;padding:8px 16px;border-radius:9px;background:var(--chip);border:1.5px solid #0a8f99;color:#062a2d;font-size:17px;font-weight:500;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;box-shadow:0 2px 0 rgba(0,0,0,.12);transition:transform .15s}
+.chip:hover{transform:translateY(-2px)}
+.chip.picked{outline:3px solid var(--ink);outline-offset:2px;transform:translateY(-3px)}
+.chip.ghost{position:fixed;z-index:50;pointer-events:none;cursor:grabbing;transform:rotate(-3deg) scale(1.06);box-shadow:0 12px 24px rgba(0,0,0,.25)}
+.chip.drag{opacity:.3}
+.chip.placed{background:light-dark(#dcfce7,#14351f);border-color:var(--ok);color:var(--ink);cursor:pointer;min-width:0;font-size:15.5px;min-height:40px;padding:6px 12px}
+.chip.placed::before{content:"✓ ";color:var(--ok);font-weight:700}
+.chip.back{animation:bk .5s}
+@keyframes bk{0%{transform:scale(1.15);background:#fca5a5}100%{transform:none}}
+.fb{border-radius:14px;padding:14px 18px;border:2px solid var(--line);background:var(--card);min-height:64px;display:flex;gap:14px;align-items:flex-start}
+.fb .ic{font-size:26px;line-height:1;flex:none;font-weight:800;width:30px;text-align:center}
+.fb p{margin:0}.fb strong{display:block;margin-bottom:2px}
+.fb.ok{border-color:var(--ok);background:light-dark(#f0fdf4,#10251a)}.fb.ok .ic{color:var(--ok)}
+.fb.bad{border-color:var(--bad);background:light-dark(#fef2f2,#2a1313)}.fb.bad .ic{color:var(--bad)}
+.fb.bad.alarm{animation:al .9s}
+@keyframes al{0%,30%,60%{box-shadow:0 0 0 6px rgba(220,38,38,.35)}15%,45%,100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{min-height:46px;padding:8px 20px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+label.snd{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px;margin-left:auto;min-height:46px}
+label.snd input{width:20px;height:20px;accent-color:#0a8f99}
+</style>
+<div class="pool" id="pool" aria-label="Etiquetas por colocar"></div>
+<div class="fb" id="fb" role="status" aria-live="assertive"><div class="ic">?</div><p>Empieza arrastrando una etiqueta. Pulsa el nombre de un sistema para ver qué fue.</p></div>
+<div class="acts">
+<button class="btn" id="end">Terminar y ver la nota</button>
+<button class="btn ghost" id="rst">Reiniciar</button>
+<label class="snd"><input type="checkbox" id="snd" checked> Sonido de alarma</label>
+</div>
+
+<style>
+.res{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;display:none}
+.res.on{display:block}
+.res h2{margin:0 0 4px;font-size:26px}
+.grade{display:flex;flex-wrap:wrap;align-items:center;gap:18px 28px;margin:10px 0 16px}
+.big{font-size:clamp(56px,9vw,84px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.grade ul{margin:0;padding-left:18px}
+.formula{font-size:14px;color:var(--mut)}
+.rev h3{font-size:17px;margin:16px 0 6px}
+.rev li{margin-bottom:6px}
+.tagx{font-weight:700}
+</style>
+<section class="res" id="res" aria-live="polite"></section>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+// ── Sistemas de la tabla ──
+const SYS=[
+ {k:'eliza',n:'ELIZA',y:1966,d:'Programa de Joseph Weizenbaum (MIT) que simulaba a un psicoterapeuta: buscaba palabras clave en lo que escribías y respondía con frases plantilla. El primer chatbot.'},
+ {k:'captcha',n:'CAPTCHA',y:2007,d:'«Test de Turing inverso»: la máquina examina al humano con letras o imágenes distorsionadas. En 2007 se lanzó reCAPTCHA, que lo popularizó en toda la web.'},
+ {k:'gpt',n:'chatGPT',y:2022,d:'Asistente conversacional de OpenAI (noviembre de 2022): un gran modelo de lenguaje ajustado con retroalimentación humana (RLHF).'},
+ {k:'arc',n:'ARC-AGI',y:2024,d:'Prueba de François Chollet con puzles de cuadrículas de colores: hay que descubrir la regla a partir de 2-3 ejemplos. En 2024 se lanzó el ARC Prize para impulsarla.'}
+];
+// ── Etiquetas (las de la diapositiva; «lenguaje», «decisiones» y «cognición» aparecen dos veces) ──
+const TAGS=['lenguaje','lenguaje','razonamiento','percepción','planificación','decisiones','decisiones','aprendizaje','resolución','memoria','cognición','cognición'];
+// ── Clave: [¿correcto?, explicación] para cada etiqueta y sistema ──
+// Para cambiar una respuesta, pon true/false y ajusta el texto.
+const KEY={
+ lenguaje:{
+  eliza:[1,'ELIZA conversaba en lenguaje natural: detectaba palabras clave y devolvía frases plantilla. Fue el primer programa que dio la ilusión de hablar con una máquina.'],
+  captcha:[0,'El CAPTCHA no conversa ni interpreta frases: te pide reconocer caracteres o imágenes distorsionadas. Lo que pone a prueba es la percepción.'],
+  gpt:[1,'ChatGPT entiende el lenguaje: capta la intención de lo que escribes, el contexto y los matices, y responde con fluidez. A diferencia de ELIZA, no busca palabras clave: es un modelo de lenguaje entrenado con enormes cantidades de texto.'],
+  arc:[0,'Los puzles de ARC-AGI son cuadrículas de colores, sin palabras: el lenguaje no interviene.']},
+ razonamiento:{
+  eliza:[0,'ELIZA no razonaba: aplicaba reglas de sustitución («Estoy triste» → «¿Por qué estás triste?») sin sacar ninguna conclusión.'],
+  captcha:[0,'Superar un CAPTCHA no exige razonar: es un reconocimiento inmediato (sistema 1) que los humanos hacemos sin esfuerzo.'],
+  gpt:[0,'El ChatGPT de 2022 imitaba razonamientos, pero fallaba en problemas nuevos de varios pasos. Los modelos «de razonamiento» llegaron en 2024, y ARC-AGI mide justo ese hueco.'],
+  arc:[1,'ARC-AGI mide razonamiento abstracto: deducir la regla que transforma cada cuadrícula a partir de muy pocos ejemplos. Es fácil para las personas y muy difícil para las IA.']},
+ 'percepción':{
+  eliza:[0,'ELIZA solo leía texto tecleado: no tenía sensores ni procesaba imágenes o sonido.'],
+  captcha:[1,'El CAPTCHA aprovecha que nuestra percepción visual reconoce letras deformadas que las máquinas de entonces no sabían leer. Distingue humanos de bots por cómo perciben.'],
+  gpt:[0,'En 2022 ChatGPT solo trabajaba con texto. La percepción de imágenes y voz llegó después, con los modelos multimodales (GPT-4o en 2024).'],
+  arc:[0,'Las cuadrículas de ARC-AGI son triviales de ver (pocos colores, pocas celdas). La dificultad está en abstraer la regla, no en percibirla.']},
+ 'planificación':{
+  eliza:[0,'ELIZA respondía frase a frase, sin objetivo ni plan de conversación.'],
+  captcha:[0,'Un CAPTCHA no requiere planificar una secuencia de acciones: basta un reconocimiento instantáneo.'],
+  gpt:[0,'El ChatGPT de 2022 generaba palabra a palabra sin un plan explícito. La planificación llegó en fases posteriores (slide 28: o3-mini, agentes).'],
+  arc:[1,'Para resolver un puzle de ARC hay que planificar la secuencia de transformaciones (rotar, rellenar, copiar, recolorear…) que lleva de la entrada a la salida.']},
+ decisiones:{
+  eliza:[0,'ELIZA no elegía entre alternativas: la palabra clave detectada determinaba la respuesta de forma mecánica.'],
+  captcha:[1,'El propio test toma una decisión: ¿humano o bot? De ella depende que se te dé acceso o no.'],
+  gpt:[1,'ChatGPT decide qué responder: el ajuste por refuerzo con preferencias humanas (RLHF) le enseña a elegir la respuesta más útil, o a negarse a responder.'],
+  arc:[0,'En ARC-AGI no hay que elegir entre opciones dadas: hay que construir la cuadrícula de salida. Lo que se mide es el razonamiento.']},
+ aprendizaje:{
+  eliza:[0,'ELIZA no aprendía nada: Weizenbaum escribió sus reglas a mano y nunca cambiaban.'],
+  captcha:[0,'El CAPTCHA no aprende: aplica una prueba fija y compara tu respuesta con la solución.'],
+  gpt:[1,'ChatGPT es fruto del aprendizaje automático: se preentrenó con cientos de miles de millones de palabras y se ajustó con retroalimentación humana.'],
+  arc:[1,'ARC-AGI mide la eficiencia al aprender: adquirir una habilidad nueva con solo 2-3 ejemplos, como hacemos las personas.']},
+ 'resolución':{
+  eliza:[0,'ELIZA no resolvía problemas: devolvía las preguntas al usuario («¿Y por qué crees que…?»).'],
+  captcha:[0,'Un CAPTCHA es un reconocimiento, no un problema que haya que resolver paso a paso.'],
+  gpt:[1,'ChatGPT resuelve muchos problemas (ejercicios, código, redacción) apoyándose en lo que vio en sus datos, aunque falla con problemas realmente nuevos.'],
+  arc:[1,'Cada tarea de ARC-AGI es un problema nuevo que hay que resolver: no sirve haber memorizado soluciones.']},
+ memoria:{
+  eliza:[0,'ELIZA apenas recordaba nada: respondía a la última frase sin seguir el hilo de la conversación.'],
+  captcha:[0,'El CAPTCHA no pone a prueba lo que recuerdas: cada prueba es independiente.'],
+  gpt:[1,'ChatGPT sigue el hilo gracias a su ventana de contexto, y sus pesos guardan una enorme cantidad de conocimiento memorizado.'],
+  arc:[0,'ARC-AGI está diseñado para que la memoria no sirva: cada tarea es inédita y no se resuelve recordando ejemplos parecidos.']},
+ 'cognición':{
+  eliza:[0,'Muchos usuarios creían que ELIZA les entendía (el «efecto ELIZA»), pero no había comprensión alguna: solo patrones de texto.'],
+  captcha:[0,'Reconocer letras deformadas es percepción, no cognición de alto nivel.'],
+  gpt:[1,'ChatGPT muestra capacidades cognitivas generales: resume, explica y relaciona ideas. Si realmente «entiende» sigue siendo un debate abierto.'],
+  arc:[1,'ARC-AGI pretende medir la inteligencia fluida (abstracción y generalización), el núcleo de la cognición general: la «G» de AGI.']}
+};
+const PEN=.25; // penalización por error
+
+let placed={},errors=0,errLog=[],okLog=[],picked=null,finished=false;
+const tagEls=[];
+
+$('#board').innerHTML=SYS.map(s=>`<div class="row"><div class="sys" id="sys-${s.k}"><button class="nm" data-info="${s.k}" aria-expanded="false">${s.n}<sup>${s.y}</sup></button><div class="ds">${s.d}</div></div><button class="zone" data-sys="${s.k}" id="z-${s.k}" aria-label="Zona de ${s.n}"><span class="ph">Suelta aquí las capacidades de ${s.n}</span></button></div>`).join('');
+$('#board').addEventListener('click',e=>{const b=e.target.closest('[data-info]');if(b){const r=$('#sys-'+b.dataset.info);const o=r.classList.toggle('open');b.setAttribute('aria-expanded',o)}});
+
+function buildPool(){
+  $('#pool').innerHTML='';tagEls.length=0;
+  TAGS.forEach((t,i)=>{const c=document.createElement('button');c.className='chip';c.textContent=t;c.dataset.i=i;c.dataset.t=t;$('#pool').appendChild(c);tagEls.push(c);bindDrag(c)});
+}
+function counts(){
+  const ok=Object.keys(placed).length;
+  $('#nOk').textContent=ok;$('#nBad').textContent=errors;$('#nLeft').textContent=TAGS.length-ok;
+}
+function fb(kind,title,text){
+  const f=$('#fb');f.className='fb '+kind;void f.offsetWidth;if(kind==='bad')f.classList.add('alarm');
+  f.innerHTML=`<div class="ic">${kind==='ok'?'✓':kind==='bad'?'!':'?'}</div><p><strong></strong><span></span></p>`;
+  f.querySelector('strong').textContent=title;f.querySelector('span').textContent=text;
+}
+let ac=null;
+function beep(){if(!$('#snd').checked)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.setValueAtTime(440,ac.currentTime);o.frequency.setValueAtTime(220,ac.currentTime+.12);g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.35);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.36)}catch(e){}}
+function chime(){if(!$('#snd').checked)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();[660,880].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.06,ac.currentTime+i*.09);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+i*.09+.3);o.connect(g).connect(ac.destination);o.start(ac.currentTime+i*.09);o.stop(ac.currentTime+i*.09+.32)})}catch(e){}}
+
+function attempt(i,sys){
+  if(finished)return;
+  const c=tagEls[i],t=c.dataset.t,[ok,why]=KEY[t][sys],sn=SYS.find(s=>s.k===sys).n;
+  if(ok){
+    placed[i]=sys;okLog.push([t,sys]);
+    const z=$('#z-'+sys);z.querySelector('.ph')?.remove();
+    c.classList.add('placed');c.classList.remove('picked');z.appendChild(c);c.title='Ver por qué';
+    fb('ok',`Correcto: ${t} → ${sn}`,why);chime();
+  }else{
+    errors++;errLog.push([t,sys]);
+    const z=$('#z-'+sys);z.classList.remove('shake');void z.offsetWidth;z.classList.add('shake');setTimeout(()=>z.classList.remove('shake'),600);
+    c.classList.remove('back');void c.offsetWidth;c.classList.add('back');
+    fb('bad',`No se puede asignar «${t}» a ${sn}`,why);beep();
+  }
+  picked=null;mark();counts();
+}
+function mark(){for(const c of tagEls)c.classList.toggle('picked',picked===+c.dataset.i);for(const z of document.querySelectorAll('.zone'))z.classList.toggle('sel',picked!==null)}
+
+// ── arrastrar con puntero (ratón y táctil) ──
+function bindDrag(c){
+  c.addEventListener('pointerdown',e=>{
+    if(finished)return;
+    const i=+c.dataset.i;
+    if(c.classList.contains('placed'))return;
+    e.preventDefault();
+    const sx=e.clientX,sy=e.clientY;let g=null,over=null;
+    const r=c.getBoundingClientRect(),ox=sx-r.left,oy=sy-r.top;
+    const move=ev=>{
+      if(!g&&Math.hypot(ev.clientX-sx,ev.clientY-sy)>6){g=c.cloneNode(true);g.classList.add('ghost');g.style.width=r.width+'px';document.body.appendChild(g);c.classList.add('drag')}
+      if(!g)return;
+      g.style.left=ev.clientX-ox+'px';g.style.top=ev.clientY-oy+'px';
+      const z=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.zone');
+      if(z!==over){over?.classList.remove('hot');over=z;over?.classList.add('hot')}
+    };
+    const up=()=>{
+      removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
+      c.classList.remove('drag');
+      if(g){g.remove();over?.classList.remove('hot');if(over)attempt(i,over.dataset.sys)}
+      else{picked=picked===i?null:i;mark();if(picked!==null)fb('','«'+c.dataset.t+'» seleccionada','Ahora pulsa la fila del sistema donde quieres colocarla.')}
+    };
+    addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+  });
+  c.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!c.classList.contains('placed')){e.preventDefault();const i=+c.dataset.i;picked=picked===i?null:i;mark();if(picked!==null)fb('','«'+c.dataset.t+'» seleccionada','Ahora pulsa (o Tab + Enter) la fila del sistema.')}});
+  c.addEventListener('click',e=>{if(c.classList.contains('placed')){e.stopPropagation();const s=placed[c.dataset.i];fb('ok',`${c.dataset.t} → ${SYS.find(x=>x.k===s).n}`,KEY[c.dataset.t][s][1])}});
+}
+$('#board').addEventListener('click',e=>{const z=e.target.closest('.zone');if(z&&picked!==null&&!e.target.closest('.chip'))attempt(picked,z.dataset.sys)});
+
+// ── nota final ──
+function finish(){
+  finished=true;
+  const ok=Object.keys(placed).length,om=TAGS.length-ok;
+  const raw=Math.max(0,ok-PEN*errors),nota=Math.round(raw/TAGS.length*100)/10;
+  const empty=SYS.filter(s=>!Object.values(placed).includes(s.k));
+  const where=t=>SYS.filter(s=>KEY[t][s.k][0]).map(s=>s.n).join(' o ');
+  const leftTags=tagEls.filter(c=>!c.classList.contains('placed')).map(c=>c.dataset.t);
+  const errs=[...new Map(errLog.map(([t,s])=>[t+s,[t,s]])).values()];
+  const col=nota>=9?'var(--ok)':nota>=5?'#d97706':'var(--bad)';
+  $('#res').innerHTML=`<h2>Resultado</h2>
+  <div class="grade"><div class="big" style="color:${col}">${nota.toLocaleString('es-ES',{minimumFractionDigits:1})}</div>
+  <ul><li><b>${ok}</b> ${ok===1?'acierto':'aciertos'} (+1 cada uno)</li><li><b>${errors}</b> ${errors===1?'error':'errores'} (−${String(PEN).replace('.',',')} cada uno)</li><li><b>${om}</b> ${om===1?'omisión':'omisiones'} (etiquetas sin colocar, 0 puntos)</li></ul></div>
+  <p class="formula">Nota = máx(0, aciertos − ${String(PEN).replace('.',',')} × errores) ÷ ${TAGS.length} × 10</p>
+  <div class="rev">
+  ${empty.length?`<h3>Filas vacías</h3><p>${empty.map(s=>s.n).join(', ')}: no has colocado ninguna capacidad.</p>`:''}
+  ${leftTags.length?`<h3>Omisiones: dónde encajaban</h3><ul>${leftTags.map(t=>`<li><span class="tagx">${t}</span> → ${where(t)}</li>`).join('')}</ul>`:''}
+  ${errs.length?`<h3>Repasa tus errores</h3><ul>${errs.map(([t,s])=>`<li><span class="tagx">${t} → ${SYS.find(x=>x.k===s).n}</span>: ${KEY[t][s][1]}</li>`).join('')}</ul>`:''}
+  <h3>Lo que has colocado bien</h3><ul>${okLog.map(([t,s])=>`<li><span class="tagx">${t} → ${SYS.find(x=>x.k===s).n}</span>: ${KEY[t][s][1]}</li>`).join('')||'<li>Nada todavía.</li>'}</ul>
+  </div>`;
+  $('#res').classList.add('on');$('#res').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  $('#end').disabled=true;$('#end').style.opacity=.5;$('#end').textContent='Juego terminado';
+  fb(nota>=5?'ok':'bad','Juego terminado',`Nota: ${nota.toLocaleString('es-ES')} / 10. Pulsa Reiniciar para volver a jugar.`);
+}
+$('#end').onclick=()=>{if(finished)return;const left=TAGS.length-Object.keys(placed).length;if(left&&!$('#end').dataset.warn){$('#end').dataset.warn=1;$('#end').textContent=`Quedan ${left} etiquetas: pulsa otra vez para terminar`;return}finish()};
+$('#rst').onclick=()=>{placed={};errors=0;errLog=[];okLog=[];picked=null;finished=false;
+  for(const s of SYS){$('#z-'+s.k).innerHTML=`<span class="ph">Suelta aquí las capacidades de ${s.n}</span>`}
+  buildPool();counts();$('#res').classList.remove('on');$('#end').disabled=false;$('#end').style.opacity=1;delete $('#end').dataset.warn;$('#end').textContent='Terminar y ver la nota';
+  fb('','Nueva partida','Arrastra una etiqueta hasta un sistema.')};
+buildPool();counts();
+}
+</script>
+</body>
+</html>
