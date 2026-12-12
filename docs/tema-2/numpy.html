@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NumPy para Grid World</title>
+<meta name="claude:search" content="Presentación interactiva en castellano que introduce NumPy a través de entornos Grid World: arrays y matrices para representar estados, obstáculos, acciones y recompensas. El alumnado hace clic en rejillas, prueba expresiones de slicing, máscaras booleanas, broadcasting y agregaciones, y copia el código para ejecutarlo en Google Colab. Diapositivas horizontales sobre fondo azul marino, estilo apuntes de clase de aprendizaje por refuerzo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0f2f52;--deep:#071a2e;--line:#21507f;--ink:#f4f8fb;--mute:#a9c3db;--sky:#8fd3ff;--pink:#ff5c8a;--wall:#dfe9f2;--free:#133a63;--mono:'JetBrains Mono',Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'Hanken Grotesk',system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{margin:0;line-height:1.05;font-weight:300}
+h2{font-size:clamp(30px,4vw,50px);letter-spacing:-.01em}
+h3{font-size:20px;font-weight:600;line-height:1.25;margin:0 0 8px}
+p{margin:0 0 12px}
+a{color:var(--sky)}
+code,pre,textarea{font-family:var(--mono);font-size:14.5px}
+code{color:var(--sky)}
+pre{margin:0;white-space:pre;overflow-x:auto}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+#deck{display:flex;height:calc(100dvh - 60px);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+#deck::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;overflow-y:auto;padding:clamp(20px,4vw,56px) clamp(16px,5vw,72px) 40px}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{color:var(--mute);font-size:19px;max-width:70ch;margin:14px 0 26px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+.split.wide-l{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+@media(max-width:860px){.split,.split.wide-l{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border-radius:14px;padding:18px}
+.note{border-left:3px solid var(--pink);padding:4px 0 4px 14px;margin:14px 0;color:var(--ink)}
+.note b{color:var(--pink)}
+ul.plain{margin:0 0 12px;padding-left:20px}ul.plain li{margin:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{background:var(--deep);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:40px;font-family:var(--mono);font-size:14px;transition:background .15s}
+.chip:hover{border-color:var(--sky)}
+.chip.on{background:var(--sky);color:var(--deep);border-color:var(--sky)}
+.btn{background:var(--pink);color:#2a0612;border:0;border-radius:10px;padding:10px 18px;font-weight:700;min-height:44px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+pre.code{background:var(--deep);border-radius:12px;padding:16px 18px;line-height:1.6}
+.c-com{color:#7f9bb6}.c-num{color:var(--sky)}.c-str{color:#ffb3c7}.c-kw{color:#ff8fae}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-family:var(--mono);font-size:15px}
+.kv span:nth-child(odd){color:var(--mute)}
+nav#bar{position:fixed;left:0;right:0;bottom:0;height:60px;display:flex;align-items:center;gap:12px;padding:0 clamp(12px,3vw,40px);background:var(--deep);border-top:1px solid var(--line);z-index:5}
+nav#bar .arrow{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;font-size:20px}
+#count{font-family:var(--mono);font-size:14px;color:var(--mute);min-width:56px;text-align:center}
+#toc{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#toc button{flex:none;border:0;background:transparent;color:var(--mute);padding:8px 10px;border-radius:8px;font-size:14px;white-space:nowrap}
+#toc button.on{color:var(--deep);background:var(--sky)}
+#colab{font-size:14px;white-space:nowrap;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:9px 14px}
+#colab:hover{border-color:var(--sky)}
+@media(max-width:700px){#toc{display:none}nav#bar{justify-content:space-between}}
+</style>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px;width:min(100%,var(--gw,440px));user-select:none}
+.cell{aspect-ratio:1;border:0;border-radius:5px;background:var(--free);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:clamp(11px,1.4vw,15px);color:var(--ink);position:relative;padding:0;transition:background .2s,box-shadow .2s}
+button.cell:hover{box-shadow:inset 0 0 0 2px var(--sky)}
+.cell.w{background:var(--wall);color:#40566c}
+.cell.dim{opacity:.35}
+.cell.hl{box-shadow:inset 0 0 0 3px var(--pink)}
+.cell.sel{background:var(--pink);color:#2a0612;font-weight:600}
+.cell.tr{background:#2f7d5b}.cell.fa{background:#3a2131;color:#e7b6c6}
+.cell.goal{background:var(--sky);color:var(--deep)}
+.cell.vis{background:#1e5585}
+.cell.rc{background:#ffd36e;color:#3d2a00}
+.cell.ag::after{content:"";position:absolute;inset:20%;border-radius:50%;background:var(--pink);box-shadow:0 0 0 3px rgba(255,92,138,.35)}
+.cell.goal::before{content:"";position:absolute;inset:30%;transform:rotate(45deg);border:3px solid var(--deep)}
+.axes{display:grid;grid-template-columns:28px auto;grid-template-rows:auto auto;gap:6px}
+.axes .ax0{grid-row:2;writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px;color:var(--mute);text-align:center}
+.axes .ax1{grid-column:2;font-size:13px;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:10px}
+.legend span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;background:var(--c)}
+</style>
+
+<style>
+.ncell{background:var(--deep);border-radius:12px;margin-top:16px;overflow:hidden}
+.ncell .hd{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 8px 16px;background:#0c243f;font-size:13px;color:var(--mute)}
+.ncell textarea{display:block;width:100%;border:0;resize:vertical;background:transparent;color:var(--ink);padding:14px 16px;line-height:1.6;tab-size:4;white-space:pre;overflow-x:auto;min-height:90px}
+.ncell .copy{background:var(--sky);color:var(--deep);border:0;border-radius:8px;padding:8px 16px;font-weight:700;min-height:40px}
+.ncell .copy.ok{background:#6be39a}
+</style>
+
+<main id="deck">
+
+<!-- 1 · PORTADA -->
+<style>
+#inicio .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center;min-height:calc(100dvh - 180px)}
+#inicio h1{font-size:clamp(44px,6.5vw,92px);letter-spacing:-.02em}
+#inicio h1 b{font-weight:700;color:var(--sky)}
+#inicio .sub{font-size:21px;color:var(--mute);max-width:34ch;margin:22px 0}
+#inicio .meta{font-size:15px;color:var(--mute)}
+#cover{--gw:520px;margin-left:auto}
+@media(max-width:860px){#inicio .hero{grid-template-columns:1fr}#cover{margin:0}}
+</style>
+<section class="slide" id="inicio" data-t="Inicio">
+<div class="wrap hero">
+<div>
+<p class="meta">IR2119 · Tema 2.1</p>
+<h1><b>NumPy</b> para entornos Grid World</h1>
+<p class="sub">Arrays y matrices para representar estados, obstáculos, acciones y recompensas — y los conceptos esenciales de NumPy por el camino.</p>
+<p class="meta">Avanza con ← → o con los botones de abajo. Cada fragmento de código tiene un botón «Copiar» para pegarlo y ejecutarlo en Colab.</p>
+</div>
+<div><div class="grid" id="cover"></div>
+<div class="legend"><span style="--c:var(--wall)">obstáculo (0)</span><span style="--c:var(--free)">libre (1)</span><span style="--c:var(--pink)">agente</span><span style="--c:var(--sky)">meta</span></div></div>
+</div>
+</section>
+
+<!-- 2 · POR QUÉ NUMPY -->
+<style>
+#porque .eco{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 20px}
+#porque .eco div{background:var(--panel);border-radius:12px;padding:14px 16px}
+#porque .eco b{display:block;font-size:18px}
+#porque .eco span{font-size:14px;color:var(--mute)}
+#porque .core{background:var(--sky);color:var(--deep);border-radius:12px;padding:16px 18px;font-size:18px}
+</style>
+<section class="slide" id="porque" data-t="Por qué">
+<div class="wrap">
+<h2>NumPy es la base de todo el Python científico</h2>
+<p class="lead">Ofrece clases, constantes y funciones para manipular arrays numéricos <b>contiguos en memoria</b>. Las operaciones se ejecutan en C sobre el bloque completo, sin bucles de Python.</p>
+<div class="split">
+<div>
+<div class="core">Un entorno de RL suele exponer su estado como un <code style="color:inherit;font-weight:600">np.ndarray</code>: posiciones, mapas, observaciones y tablas Q.</div>
+<div class="eco" style="margin-top:14px">
+<div><b>Pandas</b><span>tablas sobre arrays</span></div>
+<div><b>scikit-learn</b><span>modelos sobre matrices X, y</span></div>
+<div><b>SciPy</b><span>álgebra, optimización</span></div>
+<div><b>PyTorch · TensorFlow</b><span>tensores ↔ arrays</span></div>
+<div><b>Gymnasium</b><span>observaciones como arrays</span></div>
+</div>
+<h3>Lecturas</h3>
+<ul class="plain">
+<li>Harris et al. (2020). <a href="https://www.nature.com/articles/s41586-020-2649-2">Array programming with NumPy</a>. <i>Nature</i> 585.</li>
+<li><a href="https://numpy.org/doc/stable/user/absolute_beginners.html">NumPy: the absolute basics for beginners</a></li>
+</ul>
+</div>
+<div>
+<h3>Compruébalo: bucle de Python frente a operación vectorizada</h3>
+<div class="ncell"><div class="hd">Python · para Colab</div><textarea spellcheck="false">import numpy as np   # convención universal
+import time
+
+N = 1_000_000
+lista = list(range(N))
+t = time.perf_counter(); doble = [x * 2 for x in lista]; t_py = time.perf_counter() - t
+
+a = np.arange(N)
+t = time.perf_counter(); b = a * 2; t_np = time.perf_counter() - t
+
+print(f"lista: {t_py*1000:.1f} ms   NumPy: {t_np*1000:.1f} ms   → {t_py/t_np:.0f}× más rápido")</textarea></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 3 · EL ENTORNO COMO MATRIZ -->
+<section class="slide" id="entorno" data-t="El grid">
+<div class="wrap">
+<h2>Un Grid World es una matriz</h2>
+<p class="lead">Cada celda es un elemento del array: <code>1</code> libre, <code>0</code> obstáculo. La posición del agente es un par de índices <code>(fila, columna)</code>. Haz clic en las celdas para poner o quitar obstáculos.</p>
+<div class="split">
+<div>
+<div class="axes"><span></span><span class="ax1">axis = 1 · columnas →</span><span class="ax0">axis = 0 · filas →</span><div class="grid" id="g-edit" style="--gw:400px"></div></div>
+<div class="chips" id="g-size" style="margin-top:14px"></div>
+</div>
+<div>
+<pre class="code" id="g-code"></pre>
+<div class="kv panel" style="margin-top:14px" id="g-attrs"></div>
+<p class="note"><b>shape</b> es siempre una <b>tupla</b>: <code>(5, 5)</code>. Un vector 1D tiene shape <code>(5,)</code>, con coma.</p>
+</div>
+</div>
+<div class="ncell"><div class="hd">Python · para Colab</div><textarea spellcheck="false">import numpy as np
+
+grid = np.ones((5, 5), dtype=int)   # todo libre
+grid[1, 1:4] = 0                     # un muro horizontal
+grid[3, 2] = 0
+print(grid.shape, grid.ndim, grid.size, grid.dtype)
+print(grid)</textarea></div>
+</div>
+</section>
+
+<!-- 4 · CONSTRUCTORES -->
+<section class="slide" id="constructores" data-t="Crear arrays">
+<div class="wrap">
+<h2>Crear arrays: cada constructor tiene un uso en el entorno</h2>
+<p class="lead">La clase principal es <code>np.array</code>, que recibe una lista (1D, 2D…). Además hay constructores a partir de una <b>shape</b>. Elige uno:</p>
+<div class="split">
+<div>
+<div class="chips" id="k-chips"></div>
+<div class="grid" id="k-grid" style="--gw:380px;margin-top:10px"></div>
+</div>
+<div>
+<pre class="code" id="k-code"></pre>
+<p id="k-use" style="margin-top:14px;font-size:19px"></p>
+<h3 style="margin-top:22px">Los operadores <code>+ - * /</code> actúan elemento a elemento</h3>
+<pre class="code">v = np.array([1.0, 2.0, 3.0])    <span class="c-com"># shape (3,)</span>
+v * 2                            <span class="c-com"># array([2., 4., 6.])</span>
+v2 = v + np.ones((1, 3))         <span class="c-com"># shape (1, 3) — ¡no (3,)!</span></pre>
+<p class="note"><b>Ojo:</b> sumar un <code>(3,)</code> y un <code>(1, 3)</code> funciona por <i>broadcasting</i>, pero el resultado gana una dimensión. Lo vemos a continuación.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 5 · BROADCASTING -->
+<style>
+#bc .eq{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:10px 0 18px}
+#bc .eq .op{font-size:32px;color:var(--mute)}
+#bc .eq .grid{--gw:200px}
+#bc .eq .ghost{opacity:.35;outline:1px dashed var(--sky);outline-offset:-1px}
+#bc .shp{font-family:var(--mono);font-size:13px;color:var(--mute);margin-top:6px;text-align:center}
+#bc ol li{margin:6px 0}
+</style>
+<section class="slide" id="bc" data-t="Broadcasting">
+<div class="wrap">
+<h2>Broadcasting: operar con shapes distintas sin copiar datos</h2>
+<p class="lead">NumPy «estira» virtualmente el operando pequeño para que encaje con el grande. Las celdas punteadas no existen en memoria.</p>
+<div class="split wide-l">
+<div>
+<div class="chips" id="bc-chips"></div>
+<div class="eq" id="bc-eq"></div>
+<pre class="code" id="bc-code"></pre>
+</div>
+<div class="panel">
+<h3>Reglas</h3>
+<ol style="padding-left:20px;margin:0">
+<li>Se comparan las shapes <b>empezando por la derecha</b>.</li>
+<li>Dos dimensiones son compatibles si son <b>iguales</b> o si una de ellas <b>vale 1</b> (o no existe).</li>
+<li>La dimensión de tamaño 1 se repite a lo largo de ese eje.</li>
+</ol>
+<pre class="code" style="margin-top:14px;font-size:13.5px">(2, 2) + (2,)    → (2, 2)  <span class="c-com">✓</span>
+(2, 2) + (2, 1)  → (2, 2)  <span class="c-com">✓</span>
+(3, 1) + (1, 4)  → (3, 4)  <span class="c-com">✓ ¡ambos se estiran!</span>
+(2, 2) + (3,)    → <span class="c-kw">ValueError</span></pre>
+<p style="margin-top:14px">Para convertir un vector en fila o columna se añade un eje con <code>np.newaxis</code> (equivale a <code>None</code>): <code>v[:, np.newaxis]</code> tiene shape <code>(n, 1)</code>.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 6 · MAPA DE DISTANCIAS -->
+<section class="slide" id="distancias" data-t="Distancias">
+<div class="wrap">
+<h2>Broadcasting en acción: un mapa de distancias en una línea</h2>
+<p class="lead">Una columna de filas <code>(N, 1)</code> menos una fila de columnas <code>(1, N)</code> produce una matriz <code>(N, N)</code>. Haz clic en cualquier celda para mover la meta.</p>
+<div class="split">
+<div><div class="grid" id="d-grid" style="--gw:460px"></div></div>
+<div>
+<pre class="code" id="d-code"></pre>
+<p style="margin-top:14px">Con <code>R = -D</code> obtienes una recompensa que crece al acercarse a la meta (<i>reward shaping</i>).</p>
+<p class="note"><b>Limitación:</b> la distancia Manhattan ignora los obstáculos. Calcular la distancia real exige recorrer el grafo (BFS) o iterar valores, que veremos más adelante.</p>
+<div class="ncell"><div class="hd">Python · para Colab</div><textarea spellcheck="false">import numpy as np
+
+N, (gr, gc) = 7, (2, 5)
+r = np.arange(N)[:, np.newaxis]     # (7, 1)
+c = np.arange(N)[np.newaxis, :]     # (1, 7)
+D = np.abs(r - gr) + np.abs(c - gc) # (7, 7)
+print(r.shape, c.shape, D.shape)
+print(D)</textarea></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 7 · SLICING -->
+<style>
+#slicing .expr{display:flex;gap:8px;align-items:center;margin:6px 0 4px}
+#slicing input{flex:1;background:var(--deep);border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:10px 14px;font:16px var(--mono);min-height:44px}
+#s-res{min-height:120px}
+#s-err{color:#ff9db7;font-family:var(--mono);font-size:14px;min-height:22px}
+</style>
+<section class="slide" id="slicing" data-t="Slicing">
+<div class="wrap">
+<h2>Indexación y slicing: seleccionar regiones del mapa</h2>
+<p class="lead">Sintaxis <code>inicio:fin:paso</code> por cada eje; <code>inicio</code> y <code>paso</code> son opcionales y <code>fin</code> queda excluido. Los índices negativos cuentan desde el final, como en las listas de Python. Escribe tu propia expresión o usa un ejemplo.</p>
+<div class="split">
+<div>
+<div class="grid" id="s-grid" style="--gw:430px"></div>
+</div>
+<div>
+<div class="expr"><input id="s-in" value="A[1:4, 2:5]" aria-label="Expresión de indexación" spellcheck="false" autocomplete="off"></div>
+<div id="s-err"></div>
+<div class="chips" id="s-chips"></div>
+<pre class="code" id="s-res"></pre>
+<ul class="plain" style="margin-top:14px">
+<li>Un <b>entero</b> en un eje elimina ese eje: <code>A[1]</code> es 1D.</li>
+<li>El <b>slicing</b> devuelve una <i>vista</i>: modificarla modifica <code>A</code>.</li>
+<li>Una <b>lista o array de índices</b> devuelve una <i>copia</i>; con dos listas se emparejan elemento a elemento.</li>
+<li>Asignación: <code>A[0, 0:2] = np.array([3, 2])</code> — las shapes deben ser compatibles.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 8 · ACCIONES -->
+<style>
+#acciones .pad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,56px);gap:6px;margin:14px 0}
+#acciones .pad button{border-radius:10px;border:1px solid var(--line);background:var(--deep);font-size:22px}
+#acciones .pad button:hover{border-color:var(--sky)}
+#a-obs{--gw:150px}
+#acciones .row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+#a-stat{font-family:var(--mono);font-size:15px}
+</style>
+<section class="slide" id="acciones" data-t="Acciones">
+<div class="wrap">
+<h2>Acciones como vectores: moverse es sumar arrays</h2>
+<p class="lead">Si la posición es un array <code>[fila, col]</code>, cada acción es un desplazamiento. Mueve el agente con los botones o con las teclas W A S D y observa el código que lo calcula.</p>
+<div class="split">
+<div>
+<div class="grid" id="a-grid" style="--gw:430px"></div>
+<div class="row">
+<div class="pad" role="group" aria-label="Acciones">
+<span></span><button data-a="0" aria-label="Arriba">↑</button><span></span>
+<button data-a="2" aria-label="Izquierda">←</button><button data-a="1" aria-label="Abajo">↓</button><button data-a="3" aria-label="Derecha">→</button>
+</div>
+<div style="padding-top:14px"><div id="a-stat"></div><button class="btn ghost" id="a-reset" style="margin-top:10px">Reiniciar</button></div>
+</div>
+</div>
+<div>
+<pre class="code" id="a-code"></pre>
+<div class="row" style="margin-top:16px">
+<div><h3>Observación local 3×3</h3><div class="grid" id="a-obs"></div></div>
+<p style="flex:1;min-width:200px;margin-top:30px">Con <code>np.pad</code> rodeamos el mapa de muros, así la ventana <code>[r:r+3, c:c+3]</code> nunca se sale del array, ni siquiera en los bordes.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 9 · ÍNDICES PLANOS -->
+<style>
+#f-strip{--n:16;--gw:100%;margin-top:18px}
+#planos .big{font-family:var(--mono);font-size:clamp(18px,2vw,22px);line-height:1.7}
+</style>
+<section class="slide" id="planos" data-t="Estados">
+<div class="wrap">
+<h2>Del grid al vector de estados</h2>
+<p class="lead">Muchos algoritmos numeran los estados <code>0 … N·N−1</code> (por ejemplo, las filas de una tabla Q). NumPy convierte entre coordenadas 2D y posición plana. Pasa el ratón o toca una celda.</p>
+<div class="split">
+<div>
+<div class="grid" id="f-grid" style="--gw:360px"></div>
+<div class="grid" id="f-strip"></div>
+<p class="mute" style="font-size:14px;margin-top:6px">El mismo array visto en 1D: <code>grid.ravel()</code>, orden C (por filas).</p>
+</div>
+<div>
+<div class="panel big" id="f-info"></div>
+<p style="margin-top:16px">En orden C (por defecto) la fórmula es <code>s = r·N + c</code>. Con <code>order='F'</code> se recorre por columnas.</p>
+<div class="ncell"><div class="hd">Python · para Colab</div><textarea spellcheck="false">import numpy as np
+
+N = 4
+s = np.ravel_multi_index((2, 1), (N, N))   # 9
+r, c = np.unravel_index(s, (N, N))          # (2, 1)
+print(s, r, c)
+
+# también funciona con arrays de índices
+print(np.unravel_index(np.array([0, 5, 15]), (N, N)))
+
+# one-hot de un estado: fila s de la identidad
+print(np.eye(N * N)[s])</textarea></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 10 · RESHAPE, VISTAS Y COPIAS -->
+<style>
+#r-table button{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:11px 6px;min-height:44px}
+#r-table button.on{background:var(--panel)}
+#r-table button code{font-size:14px}
+#r-table button span{font-size:15px;color:var(--mute)}
+.vc{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start;margin:12px 0}
+.vc .grid{--gw:200px}
+.vc .cap{font-family:var(--mono);font-size:13px;color:var(--mute);margin-bottom:6px}
+</style>
+<section class="slide" id="reshape" data-t="Reshape">
+<div class="wrap">
+<h2>Reshape y ordenación: cambia la forma, no los datos</h2>
+<p class="lead">Estas operaciones reorganizan los elementos sin alterarlos. Prueba con <code>A = np.arange(6)</code>: pulsa una fila para ver el resultado.</p>
+<div class="split">
+<div>
+<div id="r-table"></div>
+<pre class="code" id="r-out" style="margin-top:14px;min-height:110px"></pre>
+</div>
+<div>
+<h3>¿Vista o copia?</h3>
+<p>Una <b>vista</b> comparte memoria con el original; una <b>copia</b> no. Pulsa y mira qué le pasa a <code>A</code>.</p>
+<div class="chips"><button class="chip" id="vc-ravel">B = A.ravel(); B[5] = 99</button><button class="chip" id="vc-flat">C = A.flatten(); C[5] = 99</button><button class="chip" id="vc-reset">reiniciar</button></div>
+<div class="vc"><div><div class="cap">A  (2, 3)</div><div class="grid" id="vc-a"></div></div><div><div class="cap" id="vc-lab">B / C  (6,)</div><div class="grid" id="vc-b"></div></div></div>
+<p class="note" id="vc-msg"><b>Pista:</b> <code>np.shares_memory(A, B)</code> te dice si dos arrays comparten datos.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 11 · BOOLEANOS -->
+<style>
+#b-arr{display:flex;gap:6px;flex-wrap:wrap;font-family:var(--mono);margin:8px 0}
+#b-arr span{background:var(--deep);border-radius:8px;padding:8px 12px;min-width:52px;text-align:center}
+#b-arr span.on{background:#2f7d5b}
+#b-ans{font-family:var(--mono)}
+</style>
+<section class="slide" id="booleanos" data-t="Máscaras">
+<div class="wrap">
+<h2>Indexación booleana: filtrar celdas por condición</h2>
+<p class="lead">Una comparación devuelve un array de <code>True/False</code> con la misma shape: una <b>máscara</b>. Úsala para seleccionar, contar o reemplazar celdas.</p>
+<div class="split">
+<div>
+<div class="chips" id="b-chips"></div>
+<div class="grid" id="b-grid" style="--gw:400px"></div>
+<div class="legend" id="b-leg"></div>
+</div>
+<div>
+<pre class="code" id="b-code"></pre>
+<p class="note"><b>Para combinar condiciones</b> no sirven <code>and</code>, <code>or</code>, <code>not</code>: usa <code>np.logical_and</code>, <code>np.logical_or</code>, <code>np.logical_not</code> o los operadores <code>&amp;</code>, <code>|</code>, <code>~</code> con paréntesis: <code>(grid == 1) &amp; ~visited</code>.</p>
+<div class="panel" style="margin-top:18px">
+<h3>Repaso en 1D</h3>
+<pre class="code" style="padding:0;background:none">a = np.array([10, 25, 5, -15, 30, -8, 12])</pre>
+<div class="chips" id="b1-chips"></div>
+<div id="b-arr"></div>
+<p style="margin-top:12px">¿Y <code>np.where(a &lt; 5, a, 10*a)</code>? <button class="chip" id="b-reveal">Ver resultado</button></p>
+<p id="b-ans" hidden></p>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 12 · OBSTÁCULOS ALEATORIOS -->
+<style>
+#obstaculos label{display:flex;align-items:center;gap:12px;font-size:15px;margin:6px 0}
+#obstaculos label span{width:120px;color:var(--mute)}
+#obstaculos input[type=range]{flex:1;accent-color:var(--pink);min-height:32px}
+#obstaculos output{font-family:var(--mono);width:36px;text-align:right}
+#o-trace{font-size:13.5px}
+</style>
+<section class="slide" id="obstaculos" data-t="Obstáculos">
+<div class="wrap">
+<h2>Ejemplo: Grid World con obstáculos aleatorios</h2>
+<p class="lead">Elegimos <code>No</code> posiciones planas sin repetición y las convertimos en coordenadas 2D con <code>np.unravel_index</code>. Mueve los controles: la página reproduce exactamente el generador de <code>np.random.seed</code>, así que obtendréis el mismo mapa en Colab.</p>
+<div class="split">
+<div>
+<div class="ncell" id="o-cell" style="margin-top:0"><div class="hd">Python · para Colab</div><textarea spellcheck="false"></textarea></div>
+<div class="panel" style="margin-top:14px">
+<label><span>N</span><input type="range" id="o-n" min="4" max="12" value="8"><output id="o-nv">8</output></label>
+<label><span>No (obstáculos)</span><input type="range" id="o-no" min="1" max="40" value="14"><output id="o-nov">14</output></label>
+<label><span>semilla</span><input type="range" id="o-seed" min="0" max="99" value="50"><output id="o-seedv">50</output></label>
+</div>
+<p class="note"><b>Mejoras respecto a la versión original:</b> la semilla ya no está fija dentro de la función (antes siempre salía el mismo mapa) y sobra el <code>assert</code> duplicado. En código nuevo se recomienda <code>rng = np.random.default_rng(seed)</code> y <code>rng.choice(...)</code>.</p>
+</div>
+<div>
+<div class="grid" id="o-grid" style="--gw:460px"></div>
+<pre class="code" id="o-trace" style="margin-top:14px"></pre>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 13 · EJERCICIO -->
+<section class="slide" id="ejercicio" data-t="Ejercicio">
+<div class="wrap">
+<h2>Ejercicio: matriz con puntos de recarga</h2>
+<div class="split" style="margin-top:22px">
+<div>
+<div class="panel">
+<p><b>Entrada:</b> matriz <code>N × N</code> de obstáculos (<code>0</code> obstáculo, <code>1</code> libre) y un número <code>NR</code>.</p>
+<p><b>Salida:</b> matriz binaria <code>N × N</code> con <code>NR</code> puntos de recarga aleatorios en celdas libres (<code>1</code> si hay punto de recarga, <code>0</code> en otro caso).</p>
+<p style="margin:0"><b>Usa:</b> <code>np.argwhere</code> para obtener las posiciones libres, <code>np.random.choice</code> (o <code>rng.choice</code>) para escogerlas y <code>np.arange</code>.</p>
+</div>
+<p style="margin-top:16px">Copia el esqueleto en Colab, completa la función y ejecútala. Al imprimir <code>grid + R</code>, los puntos de recarga aparecen con valor 2.</p>
+<div class="chips"><button class="chip" id="e-sol">Mostrar solución</button><button class="chip" id="e-reset">Volver al esqueleto</button></div>
+<div class="legend"><span style="--c:var(--wall)">0 obstáculo</span><span style="--c:var(--free)">1 libre</span><span style="--c:#ffd36e">2 recarga</span></div>
+</div>
+<div>
+<div class="ncell" id="e-cell"><div class="hd">Python · para Colab</div><textarea spellcheck="false"></textarea></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 14 · COMPARAR -->
+<style>
+#comparar .trio{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+#comparar .trio .grid{--gw:190px}
+#comparar .cap{font-family:var(--mono);font-size:13px;color:var(--mute);margin-bottom:6px}
+#c-res{font-family:var(--mono);font-size:15px;line-height:1.9}
+#c-res b.t{color:#6be39a}#c-res b.f{color:var(--pink)}
+#c-vis{font-family:var(--mono);font-size:13.5px;max-height:150px;overflow:auto}
+</style>
+<section class="slide" id="comparar" data-t="Comparar">
+<div class="wrap">
+<h2>Comparar estados y usarlos como claves</h2>
+<p class="lead">Para saber si ya visitamos un estado (o indexar una tabla Q con un diccionario) hay que comparar arrays y convertirlos en algo <i>hashable</i>. Haz clic en B para cambiarlo.</p>
+<div class="split wide-l">
+<div>
+<div class="trio">
+<div><div class="cap">A</div><div class="grid" id="c-a"></div></div>
+<div><div class="cap">B (clic para editar)</div><div class="grid" id="c-b"></div></div>
+<div><div class="cap">A == B</div><div class="grid" id="c-eq"></div></div>
+</div>
+<div class="panel" id="c-res" style="margin-top:16px"></div>
+</div>
+<div>
+<ul class="plain">
+<li><code>a == b</code>: comparación elemento a elemento, devuelve un array booleano (con shapes incompatibles da error).</li>
+<li><code>np.array_equal(a, b)</code>: un único <code>True</code> si coinciden shape y contenido.</li>
+<li>Para usar un array como clave de diccionario: <code>tuple(a.flatten())</code> o, más eficiente, <code>a.tobytes()</code>.</li>
+</ul>
+<p class="note"><b>Evita <code>str(a)</code></b> como clave: es lento y, en arrays de más de 1000 elementos, NumPy resume la salida con «…», así que estados distintos pueden dar la misma clave.</p>
+<h3>Conjunto de estados visitados</h3>
+<div class="chips"><button class="chip" id="c-add">visited[key] += 1</button><button class="chip" id="c-clear">vaciar</button></div>
+<pre class="code" id="c-vis"></pre>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 15 · AGREGACIONES -->
+<style>
+#agregar .vwrap{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px;width:min(100%,520px)}
+#agregar .side{display:grid;gap:3px;grid-template-rows:repeat(var(--n),minmax(0,1fr))}
+#agregar .bottom{display:grid;gap:3px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+#agregar .agg{font-family:var(--mono);font-size:13px;display:flex;align-items:center;justify-content:center;border-radius:5px;background:transparent;color:var(--sky)}
+#agregar .agg.on{background:#123c66}
+.cell .arw{font-size:clamp(16px,2vw,22px);color:var(--sky)}
+</style>
+<section class="slide" id="agregar" data-t="Agregaciones">
+<div class="wrap">
+<h2>Agregaciones por eje: resumir una función de valor</h2>
+<p class="lead"><code>V</code> guarda el valor de cada celda (<code>−distancia</code> a la meta) y <code>np.nan</code> en los muros. Las funciones de agregación trabajan sobre todo el array o sobre un eje.</p>
+<div class="split wide-l">
+<div>
+<div class="chips" id="v-chips"></div>
+<div class="vwrap"><div class="grid" id="v-grid" style="--gw:100%"></div><div class="side" id="v-side"></div><div class="bottom" id="v-bottom"></div><span></span></div>
+</div>
+<div>
+<pre class="code" id="v-code" style="min-height:120px"></pre>
+<div class="panel" style="margin-top:14px">
+<p><b>Agregaciones:</b> <code>sum min max mean median argmin argmax</code> — <code>np.sum(A, axis=0)</code> equivale a <code>A.sum(axis=0)</code>; sin <code>axis</code> se agrega todo.</p>
+<p><b>Estadística:</b> <code>prod std var percentile histogram corrcoef cov</code></p>
+<p><b>Otras:</b> <code>A.T</code> traspuesta, <code>np.dot</code> ≡ <code>@</code>, <code>np.isnan</code>; versiones <code>nan*</code> que ignoran NaN.</p>
+<p style="margin:0"><b>Constantes:</b> <code>np.nan np.inf np.pi np.e</code>. <span class="mute"><code>np.Infinity</code> se eliminó en NumPy 2.0: usa <code>np.inf</code>.</span></p>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 16 · LABORATORIO -->
+<style>
+#lab .sheet{columns:2 260px;column-gap:28px;font-size:15px}
+#lab .sheet div{break-inside:avoid;margin-bottom:12px}
+#lab .sheet b{display:block;color:var(--sky);font-weight:600}
+#lab .sheet code{color:var(--ink);font-size:13.5px}
+#lab .ncell textarea{min-height:300px}
+</style>
+<section class="slide" id="lab" data-t="Laboratorio">
+<div class="wrap">
+<h2>Laboratorio: tu propio Grid World</h2>
+<p class="lead">Un punto de partida para experimentar: cópialo en un <a href="https://colab.research.google.com/#create=true" target="_blank" rel="noopener">Colab nuevo</a> y modifícalo. Al final dibuja el mapa y las recompensas con matplotlib.</p>
+<div class="split wide-l">
+<div class="ncell" style="margin-top:0"><div class="hd">Python · para Colab</div><textarea spellcheck="false">import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(7)
+N = 8
+grid = (rng.random((N, N)) > 0.25).astype(int)   # ~25 % de muros
+grid[0, 0] = grid[-1, -1] = 1                     # inicio y meta libres
+
+print("celdas libres:", grid.sum(), "de", grid.size)
+print("muros por fila:", (grid == 0).sum(axis=1))
+print(grid)
+
+# Recompensas: −1 por paso, −100 en muros, +10 en la meta
+R = np.where(grid == 1, -1.0, -100.0)
+R[-1, -1] = 10
+
+fig, ax = plt.subplots(1, 2, figsize=(8, 4))
+ax[0].imshow(grid, cmap="gray");  ax[0].set_title("grid (negro = muro)")
+im = ax[1].imshow(R, cmap="viridis"); ax[1].set_title("R")
+fig.colorbar(im, ax=ax[1]); plt.show()</textarea></div>
+<div class="sheet">
+<div><b>Crear</b><code>np.array np.zeros np.ones np.full np.eye np.arange</code></div>
+<div><b>Forma</b><code>.shape .ndim .size .dtype reshape ravel flatten .T</code></div>
+<div><b>Seleccionar</b><code>A[r, c]  A[a:b:s, :]  A[[i, j]]  A[mask]</code></div>
+<div><b>Condiciones</b><code>np.where np.argwhere &amp; | ~ np.logical_*</code></div>
+<div><b>Índices</b><code>np.unravel_index np.ravel_multi_index</code></div>
+<div><b>Agregar</b><code>sum mean max argmax (axis=0 | 1) nan*</code></div>
+<div><b>Comparar</b><code>a == b  np.array_equal  a.tobytes()</code></div>
+<div><b>Aleatorio</b><code>rng = np.random.default_rng(s)  rng.choice rng.integers</code></div>
+</div>
+</div>
+</div>
+</section>
+
+</main>
+
+<nav id="bar">
+<button class="arrow" id="prev" aria-label="Diapositiva anterior">←</button>
+<span id="count"></span>
+<button class="arrow" id="next" aria-label="Diapositiva siguiente">→</button>
+<div id="toc"></div>
+<a id="colab" href="https://colab.research.google.com/#create=true" target="_blank" rel="noopener">Abrir Colab ↗</a>
+</nav>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- navegación ---------- */
+const deck=$('#deck'), slides=$$('.slide');
+let cur=0;
+$('#toc').innerHTML=slides.map((s,i)=>`<button data-i="${i}">${esc(s.dataset.t)}</button>`).join('');
+function go(i){i=Math.max(0,Math.min(slides.length-1,i));deck.scrollTo({left:i*deck.clientWidth,behavior:reduce?'auto':'smooth'})}
+function mark(i){cur=i;$('#count').textContent=`${i+1} / ${slides.length}`;$$('#toc button').forEach((b,j)=>b.classList.toggle('on',j===i));const on=$('#toc .on');on&&on.scrollIntoView({block:'nearest',inline:'nearest'});try{history.replaceState(null,'','#'+slides[i].id)}catch(e){}}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)mark(slides.indexOf(e.target))}),{root:deck,threshold:.6});
+slides.forEach(s=>io.observe(s));
+$('#prev').onclick=()=>go(cur-1);$('#next').onclick=()=>go(cur+1);
+$('#toc').onclick=e=>{const b=e.target.closest('button');b&&go(+b.dataset.i)};
+document.addEventListener('keydown',e=>{
+  const t=e.target.tagName;if(t==='TEXTAREA'||t==='INPUT'||t==='SELECT')return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(cur+1)}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(cur-1)}
+});
+addEventListener('resize',()=>deck.scrollTo({left:cur*deck.clientWidth}));
+function fromHash(){const i=slides.findIndex(s=>'#'+s.id===location.hash);if(i>=0){deck.scrollTo({left:i*deck.clientWidth});mark(i)}else mark(0)}
+addEventListener('hashchange',fromHash);
+
+/* ---------- utilidades de rejilla ---------- */
+function draw(el,A,f,click){
+  el.style.setProperty('--n',A[0].length);
+  const tag=click?'button':'div';
+  el.innerHTML=A.map((row,r)=>row.map((v,c)=>{const o=f?f(r,c,v)||{}:{};
+    return `<${tag} class="cell ${o.c||''}" data-r="${r}" data-c="${c}"${o.s?` style="${o.s}"`:''}${o.l?` aria-label="${esc(o.l)}"`:''}>${o.t??''}</${tag}>`}).join('')).join('');
+}
+function heat(v,lo,hi){const p=hi===lo?50:Math.round(100*(v-lo)/(hi-lo));return {s:`background:color-mix(in oklab,var(--sky) ${p}%,#10365c)${p>55?';color:#062038':''}`}}
+const range=n=>[...Array(n).keys()];
+const make=(n,m,f)=>range(n).map(r=>range(m).map(c=>f(r,c)));
+const W6=[[1,1,1,1,0,1],[1,0,0,1,0,1],[1,1,0,1,1,1],[0,1,1,1,0,1],[1,1,0,1,0,1],[1,0,0,1,1,1]];
+function bfs(G,s,g){const N=G.length,M=G[0].length,prev={},q=[s],k=p=>p.join();prev[k(s)]=null;
+  while(q.length){const p=q.shift();if(k(p)===k(g))break;for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){const n=[p[0]+dr,p[1]+dc];if(n[0]<0||n[1]<0||n[0]>=N||n[1]>=M||!G[n[0]][n[1]]||k(n)in prev)continue;prev[k(n)]=p;q.push(n)}}
+  const path=[];let p=g;while(p){path.unshift(p);p=prev[k(p)]}return path}
+function fmt(x){return Array.isArray(x)?(Array.isArray(x[0])?'['+x.map(r=>'['+pad(r).join(' ')+']').join('\n ')+']':'['+pad(x).join(' ')+']'):String(x)}
+function pad(r){const all=r.map(String),w=Math.max(...all.map(s=>s.length));return all.map(s=>s.padStart(w))}
+function pyfmt(A){ // formato tipo print() de NumPy para 2D
+  const flat=A.flat().map(String),w=Math.max(...flat.map(s=>s.length));
+  return '['+A.map(r=>'['+r.map(v=>String(v).padStart(w)).join(' ')+']').join('\n ')+']'}
+function hi(code){return esc(code).replace(/(#.*)$/gm,'<span class="c-com">$1</span>')}
+
+/* ---------- 1 · portada animada ---------- */
+{
+  const G=[[1,1,1,0,1,1,1],[0,0,1,0,1,0,1],[1,1,1,1,1,0,1],[1,0,0,0,1,0,1],[1,1,1,0,1,1,1],[0,0,1,0,0,0,1],[1,1,1,1,1,1,1]];
+  const path=bfs(G,[0,0],[6,0]);let i=0;const seen=new Set();
+  const paint=()=>{const p=path[i];seen.add(p.join());draw($('#cover'),G,(r,c,v)=>({c:(v?'':'w')+(seen.has(r+','+c)?' vis':'')+(r===p[0]&&c===p[1]?' ag':'')+(r===6&&c===0?' goal':'')}))};
+  paint();
+  if(!reduce)setInterval(()=>{i=(i+1)%path.length;if(i===0)seen.clear();paint()},420);
+}
+
+/* ---------- 3 · grid editable ---------- */
+{
+  let N=5,G=make(5,5,(r,c)=>(r===1&&c>0&&c<4)||(r===3&&c===2)?0:1);
+  const sizes=[4,5,6,7];
+  $('#g-size').innerHTML='<span class="mute" style="align-self:center;font-size:14px">N =</span>'+sizes.map(n=>`<button class="chip" data-n="${n}">${n}</button>`).join('');
+  function render(){
+    draw($('#g-edit'),G,(r,c,v)=>({c:v?'':'w',t:v,l:`fila ${r}, columna ${c}: ${v?'libre':'obstáculo'}`}),true);
+    const rows=G.map(r=>'['+r.join(', ')+']');
+    $('#g-code').innerHTML=hi(`grid = np.array([${rows.join(',\n                 ')}])\n# 1 = libre, 0 = obstáculo`);
+    const free=G.flat().reduce((a,b)=>a+b,0);
+    $('#g-attrs').innerHTML=[['grid.shape',`(${N}, ${N})`],['grid.ndim','2'],['grid.size',N*N],['grid.dtype','int64'],['grid.sum()',`${free}  ← celdas libres`],['grid[2, 3]',`${G[2][3]}  ← fila 2, columna 3`]].map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('');
+    $$('#g-size .chip').forEach(b=>b.classList.toggle('on',+b.dataset.n===N));
+  }
+  $('#g-edit').onclick=e=>{const b=e.target.closest('.cell');if(!b)return;const r=+b.dataset.r,c=+b.dataset.c;G[r][c]=1-G[r][c];render()};
+  $('#g-size').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=+b.dataset.n;G=make(n,n,(r,c)=>r<N&&c<N?G[r][c]:1);N=n;render()};
+  render();
+}
+
+/* ---------- 4 · constructores ---------- */
+{
+  const K=[
+    ['np.zeros((4, 4))',make(4,4,()=>'0.'),'Contador de visitas por celda, o un mapa vacío que vamos rellenando.'],
+    ['np.ones((4, 4), dtype=int)',make(4,4,()=>1),'Un mapa sin obstáculos: todas las celdas libres.'],
+    ['np.full((4, 4), -1.0)',make(4,4,()=>'-1.'),'Recompensa de −1 por cada paso: incentiva caminos cortos.'],
+    ['np.eye(4)',make(4,4,(r,c)=>r===c?'1.':'0.'),'Identidad. La fila s de np.eye(n_estados) es la codificación one-hot del estado s.'],
+    ['np.arange(16).reshape((4, 4))',make(4,4,(r,c)=>r*4+c),'Un identificador numérico para cada estado (lo usaremos con las tablas Q).'],
+    ['np.random.default_rng(0).integers(0, 2, (4, 4))',[[1,1,1,0],[0,0,0,0],[0,1,1,1],[1,1,1,1]],'Un mapa aleatorio de muros (0) y celdas libres (1), reproducible gracias a la semilla.']];
+  let k=0;
+  const KL=['np.zeros','np.ones','np.full','np.eye','np.arange','rng.integers'];
+  $('#k-chips').innerHTML=K.map((x,i)=>`<button class="chip" data-i="${i}">${KL[i]}</button>`).join('');
+  function render(){const [code,A,use]=K[k];
+    const nums=A.flat().map(Number),lo=Math.min(...nums),hi_=Math.max(...nums);
+    draw($('#k-grid'),A,(r,c,v)=>({...heat(Number(v),lo,hi_),t:v}));
+    $('#k-code').innerHTML=hi(`${code}\n# shape (4, 4)\n${pyfmt(A)}`);
+    $('#k-use').textContent=use;
+    $$('#k-chips .chip').forEach((b,i)=>b.classList.toggle('on',i===k));}
+  $('#k-chips').onclick=e=>{const b=e.target.closest('.chip');if(b){k=+b.dataset.i;render()}};
+  render();
+}
+
+/* ---------- 5 · broadcasting ---------- */
+{
+  const a=[[1,2],[3,4]];
+  const M={fila:{b:[[10,20]],shape:'(2,)',bs:'[10, 20]',c:[[11,22],[13,24]],ghost:'row'},
+           columna:{b:[[10],[20]],shape:'(2, 1)',bs:'[[10], [20]]',c:[[11,12],[23,24]],ghost:'col'},
+           escalar:{b:[[10]],shape:'()',bs:'10',c:[[11,12],[13,14]],ghost:'both'}};
+  let m='fila';
+  $('#bc-chips').innerHTML=Object.keys(M).map(k=>`<button class="chip" data-k="${k}">b ${k} ${M[k].shape}</button>`).join('');
+  function render(){const x=M[m];
+    const full=make(2,2,(r,c)=>x.b[Math.min(r,x.b.length-1)][Math.min(c,x.b[0].length-1)]);
+    const isG=(r,c)=>r>=x.b.length||c>=x.b[0].length;
+    const box=(id,cap)=>`<div><div class="grid" id="${id}"></div><div class="shp">${cap}</div></div>`;
+    $('#bc-eq').innerHTML=box('bc-a','a (2, 2)')+'<span class="op">+</span>'+box('bc-b','b '+x.shape)+'<span class="op">=</span>'+box('bc-c','c (2, 2)');
+    draw($('#bc-a'),a,(r,c,v)=>({t:v}));
+    draw($('#bc-b'),full,(r,c,v)=>({t:v,c:isG(r,c)?'ghost':'',s:'background:#5a2a45'}));
+    draw($('#bc-c'),x.c,(r,c,v)=>({t:v,s:'background:var(--sky);color:var(--deep);font-weight:600'}));
+    $('#bc-code').innerHTML=hi(`a = np.array([[1, 2], [3, 4]])\nb = np.array(${x.bs})   # shape ${x.shape}\nc = a + b\n${pyfmt(x.c)}`);
+    $$('#bc-chips .chip').forEach(b=>b.classList.toggle('on',b.dataset.k===m));}
+  $('#bc-chips').onclick=e=>{const b=e.target.closest('.chip');if(b){m=b.dataset.k;render()}};
+  render();
+}
+
+/* ---------- 6 · distancias ---------- */
+{
+  const N=7;let g=[2,5];
+  function render(){const D=make(N,N,(r,c)=>Math.abs(r-g[0])+Math.abs(c-g[1]));const mx=Math.max(...D.flat());
+    draw($('#d-grid'),D,(r,c,v)=>r===g[0]&&c===g[1]?{c:'goal',t:'',l:'meta'}:{...heat(mx-v,0,mx),t:v,l:`distancia ${v}`},true);
+    $('#d-code').innerHTML=hi(`gr, gc = ${g[0]}, ${g[1]}                       # meta\nr = np.arange(${N})[:, np.newaxis]   # (${N}, 1)\nc = np.arange(${N})[np.newaxis, :]   # (1, ${N})\nD = np.abs(r - gr) + np.abs(c - gc)  # (${N}, ${N})`);}
+  $('#d-grid').onclick=e=>{const b=e.target.closest('.cell');if(b){g=[+b.dataset.r,+b.dataset.c];render()}};
+  render();
+}
+
+/* ---------- 7 · slicing ---------- */
+{
+  const N=6,A=make(N,N,(r,c)=>r*N+c);
+  const ex=['A[0, 2]','A[1]','A[:, 0]','A[:, 0:4:2]','A[1:4, 2:5]','A[-1, ::-1]','A[::2, ::2]','A[:, [0, 5]]','A[[0, 2, 4], [1, 3, 5]]','A[-2:, -2:]'];
+  $('#s-chips').innerHTML=ex.map(x=>`<button class="chip">${esc(x)}</button>`).join('');
+  function splitTop(s){const out=[];let d=0,cur='';for(const ch of s){if(ch==='['||ch==='(')d++;if(ch===']'||ch===')')d--;if(ch===','&&d===0){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out.map(x=>x.trim())}
+  function idx(s,n,ax){
+    const m=s.match(/^(?:np\.array\()?\[([-\d,\s]*)\]\)?$/);
+    if(m){const L=m[1].split(',').map(x=>x.trim()).filter(Boolean).map(Number);L.forEach(i=>{if(i<-n||i>=n)throw`IndexError: index ${i} is out of bounds for axis ${ax} with size ${n}`});return {list:L.map(i=>i<0?i+n:i),kind:'fancy'}}
+    if(s.includes(':')){const p=s.split(':');if(p.length>3)throw'SyntaxError';const num=x=>{x=x.trim();if(x==='')return null;if(!/^-?\d+$/.test(x))throw'SyntaxError: '+s;return +x};
+      let [st,sp,stp]=[num(p[0]),num(p[1]??''),p.length===3?num(p[2]):null];stp=stp??1;if(stp===0)throw'ValueError: slice step cannot be zero';
+      const L=[];if(stp>0){let a=st??0,b=sp??n;if(a<0)a=Math.max(0,a+n);if(b<0)b=Math.max(0,b+n);a=Math.min(a,n);b=Math.min(b,n);for(let i=a;i<b;i+=stp)L.push(i)}
+      else{let a=st??n-1,b=sp;if(a<0)a+=n;a=Math.min(a,n-1);if(b===null)b=-1;else if(b<0)b=Math.max(-1,b+n);for(let i=a;i>b;i+=stp)L.push(i)}
+      return {list:L,kind:'slice'}}
+    if(/^-?\d+$/.test(s)){const i=+s;if(i<-n||i>=n)throw`IndexError: index ${i} is out of bounds for axis ${ax} with size ${n}`;return {list:[i<0?i+n:i],kind:'int'}}
+    throw'No reconocido: '+s}
+  function run(){
+    const s=$('#s-in').value.trim();$('#s-err').textContent='';
+    try{const m=s.match(/^A\s*\[(.*)\]$/s);if(!m)throw'Escribe una expresión del tipo A[filas, columnas]';
+      const parts=splitTop(m[1]);if(parts.length>2)throw'IndexError: too many indices for array: array is 2-dimensional';
+      const R=idx(parts[0],N,0),C=parts[1]!==undefined?idx(parts[1],N,1):{list:range(N),kind:'slice'};
+      let cells,res,shape;
+      if(R.kind==='fancy'&&C.kind==='fancy'){if(R.list.length!==C.list.length&&R.list.length!==1&&C.list.length!==1)throw`IndexError: shape mismatch: indexing arrays could not be broadcast together with shapes (${R.list.length},) (${C.list.length},)`;
+        const L=Math.max(R.list.length,C.list.length);cells=range(L).map(i=>[R.list[R.list.length===1?0:i],C.list[C.list.length===1?0:i]]);res=cells.map(([r,c])=>A[r][c]);shape=`(${L},)`}
+      else{const M=R.list.map(r=>C.list.map(c=>A[r][c]));cells=R.list.flatMap(r=>C.list.map(c=>[r,c]));
+        if(R.kind==='int'&&C.kind==='int'){res=M[0][0];shape='()  ← un escalar'}
+        else if(R.kind==='int'){res=M[0];shape=`(${C.list.length},)`}
+        else if(C.kind==='int'){res=M.map(r=>r[0]);shape=`(${R.list.length},)`}
+        else{res=M;shape=`(${R.list.length}, ${C.list.length})`}}
+      const set=new Set(cells.map(x=>x.join()));
+      draw($('#s-grid'),A,(r,c,v)=>({t:v,c:set.has(r+','+c)?'sel':'dim'}));
+      const view=R.kind!=='fancy'&&C.kind!=='fancy'&&!(R.kind==='int'&&C.kind==='int');
+      $('#s-res').innerHTML=hi(`>>> ${s}\n${Array.isArray(res)&&Array.isArray(res[0])?pyfmt(res):fmt(res)}\n# shape ${shape}${Array.isArray(res)?(view?'  · vista':'  · copia'):''}`);
+      $$('#s-chips .chip').forEach(b=>b.classList.toggle('on',b.textContent===s));
+    }catch(err){$('#s-err').textContent=String(err);draw($('#s-grid'),A,(r,c,v)=>({t:v}))}}
+  $('#s-in').addEventListener('input',run);
+  $('#s-chips').onclick=e=>{const b=e.target.closest('.chip');if(b){$('#s-in').value=b.textContent;run()}};
+  run();
+}
+
+/* ---------- 8 · acciones ---------- */
+{
+  const G=W6,N=6,A=[[-1,0],[1,0],[0,-1],[0,1]],names=['arriba','abajo','izquierda','derecha'],goal=[5,5];
+  let pos=[0,0],steps=0,ret=0,last=null,done=false;const trail=new Set(['0,0']);
+  function render(){
+    draw($('#a-grid'),G,(r,c,v)=>({c:(v?'':'w')+(trail.has(r+','+c)&&v?' vis':'')+(r===pos[0]&&c===pos[1]?' ag':'')+(r===goal[0]&&c===goal[1]?' goal':'')}));
+    const P=make(N+2,N+2,(r,c)=>r===0||c===0||r===N+1||c===N+1?0:G[r-1][c-1]);
+    draw($('#a-obs'),make(3,3,(r,c)=>P[pos[0]+r][pos[1]+c]),(r,c,v)=>({c:(v?'':'w')+(r===1&&c===1?' ag':''),t:''}));
+    $('#a-stat').innerHTML=`pasos: ${steps}<br>retorno: ${ret}${done?'<br><b style="color:var(--sky)">¡meta alcanzada! +10</b>':''}`;
+    let code=`ACTIONS = np.array([[-1, 0], [1, 0], [0, -1], [0, 1]])\n#                   arriba   abajo   izq.     der.\n`;
+    if(last){const [a,p,nx,cl,ok]=last;
+      code+=`\npos = np.array([${p}])\na = ${a}                          # ${names[a]}\nnxt = pos + ACTIONS[a]         # [${nx.join(' ')}]\nnxt = np.clip(nxt, 0, N - 1)   # [${cl.join(' ')}]${cl.join()!==nx.join()?'  ← fuera del mapa':''}\nif grid[tuple(nxt)] == 1:      # ${ok?'libre → se mueve':'muro → se queda'}\n    pos = nxt\n`;}
+    else code+=`\npos = np.array([0, 0])\n# pulsa una flecha o W A S D\n`;
+    code+=`\npadded = np.pad(grid, 1, constant_values=0)\nr, c = pos\nobs = padded[r:r+3, c:c+3]     # shape (3, 3)`;
+    $('#a-code').innerHTML=hi(code);}
+  function act(a){if(done)return;const nx=[pos[0]+A[a][0],pos[1]+A[a][1]],cl=nx.map(v=>Math.max(0,Math.min(N-1,v))),ok=G[cl[0]][cl[1]]===1;
+    last=[a,pos.join(', '),nx,cl,ok];if(ok){pos=cl;trail.add(pos.join())}steps++;ret-=1;
+    if(pos[0]===goal[0]&&pos[1]===goal[1]){done=true;ret+=11}render()}
+  $('#acciones .pad').onclick=e=>{const b=e.target.closest('[data-a]');b&&act(+b.dataset.a)};
+  document.addEventListener('keydown',e=>{if(slides[cur].id!=='acciones'||/TEXTAREA|INPUT/.test(e.target.tagName))return;const k={w:0,s:1,a:2,d:3}[e.key.toLowerCase()];if(k!==undefined)act(k)});
+  $('#a-reset').onclick=()=>{pos=[0,0];steps=0;ret=0;last=null;done=false;trail.clear();trail.add('0,0');render()};
+  render();
+}
+
+/* ---------- 9 · índices planos ---------- */
+{
+  const N=4;let s=9;
+  function render(){const r=Math.floor(s/N),c=s%N;
+    draw($('#f-grid'),make(N,N,(r,c)=>r*N+c),(rr,cc,v)=>({t:v,c:v===s?'sel':''}),true);
+    draw($('#f-strip'),[range(N*N)],(rr,cc,v)=>({t:v,c:v===s?'sel':''}),true);
+    $('#f-info').innerHTML=`(r, c) = (${r}, ${c})<br>s = ${r}·${N} + ${c} = <b style="color:var(--pink)">${s}</b><br><span class="mute">np.ravel_multi_index((${r}, ${c}), (${N}, ${N}))</span> → ${s}<br><span class="mute">np.unravel_index(${s}, (${N}, ${N}))</span> → (${r}, ${c})`;}
+  for(const id of['#f-grid','#f-strip']){const el=$(id);
+    const pick=e=>{const b=e.target.closest('.cell');if(b){const v=+b.textContent;if(v!==s){s=v;render()}}};
+    el.addEventListener('mouseover',pick);el.addEventListener('click',pick);}
+  render();
+}
+
+/* ---------- 10 · reshape ---------- */
+{
+  const T=[
+    ['A.reshape((3, 2))','reorganiza los elementos','[[0 1]\n [2 3]\n [4 5]]'],
+    ['np.resize(A, (3, 3))','repite la secuencia hasta llenar','[[0 1 2]\n [3 4 5]\n [0 1 2]]'],
+    ['A.reshape((2, 3)).flatten()','aplana; devuelve copia (order C/F)','[0 1 2 3 4 5]'],
+    ['np.ravel(A.reshape((2, 3)))','aplana; vista si es posible','[0 1 2 3 4 5]'],
+    ['np.sort(np.array([3, 1, 2]))','copia ordenada; A.sort() ordena in situ','[1 2 3]'],
+    ['np.argsort(np.array([30, 10, 20]))','índices que ordenarían el array','[1 2 0]'],
+    ['np.argsort(-V.ravel())[:2]','las 2 celdas de mayor valor\nV.ravel() = [0.2 0.9 0.5 0.7]','[1 3]']];
+  let k=0;
+  $('#r-table').innerHTML=T.map((x,i)=>`<button data-i="${i}"><code>${esc(x[0])}</code><span>${esc(x[1].split('\n')[0])}</span></button>`).join('');
+  function render(){$$('#r-table button').forEach((b,i)=>b.classList.toggle('on',i===k));const x=T[k];
+    $('#r-out').innerHTML=hi(`>>> ${x[0]}${x[1].includes('\n')?'\n# '+x[1].split('\n')[1]:''}\n${x[2]}`)}
+  $('#r-table').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.i;render()}};
+  render();
+  let A,B,mode;
+  function vc(){draw($('#vc-a'),[A.slice(0,3),A.slice(3)],(r,c,v)=>({t:v,c:v===99?'sel':''}));
+    draw($('#vc-b'),[B.slice(0,3),B.slice(3)],(r,c,v)=>({t:v,c:v===99?'sel':''}));
+    $('#vc-lab').textContent=(mode==='flat'?'C':'B')+' (6,) mostrado en 2 filas';
+    $('#vc-msg').innerHTML=mode==='ravel'?'<b>ravel</b> devolvió una <b>vista</b>: cambiar B ha cambiado A. <code>np.shares_memory(A, B)</code> → True':mode==='flat'?'<b>flatten</b> devolvió una <b>copia</b>: A no cambia. <code>np.shares_memory(A, C)</code> → False':'<b>Pista:</b> <code>np.shares_memory(A, B)</code> te dice si dos arrays comparten datos.';}
+  const reset=()=>{A=range(6);B=range(6);mode=null;vc()};
+  $('#vc-ravel').onclick=()=>{A=range(6);A[5]=99;B=[...A];mode='ravel';vc()};
+  $('#vc-flat').onclick=()=>{A=range(6);B=range(6);B[5]=99;mode='flat';vc()};
+  $('#vc-reset').onclick=reset;reset();
+}
+
+/* ---------- 11 · booleanos ---------- */
+{
+  const G=W6,N=6,vis=new Set(['0,0','0,1','0,2','0,3','1,3','2,3','3,3','3,2','3,1']);
+  const V=make(N,N,(r,c)=>vis.has(r+','+c));
+  const O={
+    'grid == 1':{f:(r,c,v)=>v?{c:'tr',t:'T'}:{c:'fa',t:'F'},code:'mask = grid == 1        # array de bool, shape (6, 6)',leg:[['#2f7d5b','True'],['#3a2131','False']]},
+    'grid[grid == 1].size':{f:(r,c,v)=>v?{c:'sel'}:{c:'w dim'},code:'grid[grid == 1]         # array 1D con las celdas libres\ngrid[grid == 1].size    # 25\n(grid == 1).sum()       # 25  (True cuenta como 1)',leg:[['var(--pink)','seleccionadas']]},
+    'np.argwhere(grid == 0)':{f:(r,c,v)=>v?{}:{c:'sel',t:`${r},${c}`},code:'np.argwhere(grid == 0)  # coordenadas (fila, col) de los muros\narray([[0, 4],\n       [1, 1],\n       [1, 2],\n       [1, 4],\n       ...])           # shape (11, 2)',leg:[['var(--pink)','coordenadas devueltas']]},
+    'np.where(grid == 0, -100, -1)':{f:(r,c,v)=>v?{t:'-1',s:'background:#1e5585'}:{t:'-100',c:'sel'},code:'R = np.where(grid == 0, -100, -1)\n# donde la condición es True → -100, si no → -1',leg:[['var(--pink)','−100 (muro)'],['#1e5585','−1 (paso)']]},
+    '(grid == 1) & ~visited':{f:(r,c,v)=>!v?{c:'w'}:V[r][c]?{c:'vis',t:'v'}:{c:'tr',t:'T'},code:'visited = np.zeros_like(grid, dtype=bool)\n# ... el agente marca visited[r, c] = True\npend = (grid == 1) & ~visited\n# equivalente: np.logical_and(grid == 1, np.logical_not(visited))',leg:[['#2f7d5b','libre y sin visitar'],['#1e5585','ya visitada'],['var(--wall)','muro']]}};
+  let k='grid == 1';
+  $('#b-chips').innerHTML=Object.keys(O).map(x=>`<button class="chip">${esc(x)}</button>`).join('');
+  function render(){const o=O[k];draw($('#b-grid'),G,o.f);$('#b-code').innerHTML=hi(o.code);
+    $('#b-leg').innerHTML=o.leg.map(([c,t])=>`<span style="--c:${c}">${esc(t)}</span>`).join('');
+    $$('#b-chips .chip').forEach(b=>b.classList.toggle('on',b.textContent===k));}
+  $('#b-chips').onclick=e=>{const b=e.target.closest('.chip');if(b){k=b.textContent;render()}};
+  render();
+  const a=[10,25,5,-15,30,-8,12];
+  const E={'a > 0':[a.map(x=>x>0?'True':'False'),a.map(x=>x>0)],'a[a > 0]':[a.filter(x=>x>0),null],'np.where(a > 0, 0, 1)':[a.map(x=>x>0?0:1),a.map(x=>x>0)]};
+  let e1='a > 0';
+  $('#b1-chips').innerHTML=Object.keys(E).map(x=>`<button class="chip">${esc(x)}</button>`).join('');
+  function r1(){const [v,m]=E[e1];$('#b-arr').innerHTML=v.map((x,i)=>`<span class="${m&&m[i]?'on':''}">${x}</span>`).join('');$$('#b1-chips .chip').forEach(b=>b.classList.toggle('on',b.textContent===e1))}
+  $('#b1-chips').onclick=e=>{const b=e.target.closest('.chip');if(b){e1=b.textContent;r1()}};r1();
+  $('#b-reveal').onclick=()=>{const p=$('#b-ans');p.hidden=!p.hidden;p.textContent='array([100, 250, 50, -15, 300, -8, 120])  ← donde a < 5 se queda a; si no, 10·a'};
+}
+
+/* ---------- celdas de código: copiar ---------- */
+function setupCell(cell){
+  const ta=cell.querySelector('textarea'),hd=cell.querySelector('.hd');
+  const btn=document.createElement('button');btn.className='copy';btn.textContent='Copiar';hd.appendChild(btn);
+  const fit=()=>{ta.rows=Math.max(3,ta.value.split('\n').length)};fit();ta.addEventListener('input',fit);
+  ta.addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();const s=ta.selectionStart;ta.setRangeText('    ',s,ta.selectionEnd,'end');fit()}});
+  const done=ok=>{btn.textContent=ok?'¡Copiado!':'Pulsa Ctrl+C';btn.classList.toggle('ok',ok);setTimeout(()=>{btn.textContent='Copiar';btn.classList.remove('ok')},1800)};
+  btn.onclick=async()=>{
+    try{await navigator.clipboard.writeText(ta.value);done(true)}
+    catch(e){ta.focus();ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}done(ok)}};
+  cell.fit=fit;
+}
+
+/* ---------- 13 · ejercicio ---------- */
+const SKEL=`import numpy as np
+
+def recharge_points(obstacles, NR, seed=None):
+    rng = np.random.default_rng(seed)
+    # 1. coordenadas de las celdas libres → shape (K, 2)
+    free = ...
+    # 2. elegir NR índices distintos entre 0 y K-1
+    idx = ...
+    # 3. matriz de ceros y marcar las celdas elegidas
+    R = ...
+    return R
+
+grid = np.ones((8, 8), dtype=int)
+grid[np.unravel_index(np.random.default_rng(50).choice(64, 14, replace=False), (8, 8))] = 0
+R = recharge_points(grid, NR=5, seed=1)
+print(grid + R)   # 0 muro · 1 libre · 2 recarga
+print("puntos de recarga:", R.sum(), "· ¿alguno sobre un muro?", bool((R & (grid == 0)).any()))`;
+const SOL=`import numpy as np
+
+def recharge_points(obstacles, NR, seed=None):
+    rng = np.random.default_rng(seed)
+    # 1. coordenadas de las celdas libres → shape (K, 2)
+    free = np.argwhere(obstacles == 1)
+    if NR > len(free):
+        raise ValueError("No caben tantos puntos de recarga")
+    # 2. elegir NR índices distintos entre 0 y K-1
+    idx = rng.choice(np.arange(len(free)), size=NR, replace=False)
+    # 3. matriz de ceros y marcar las celdas elegidas
+    R = np.zeros_like(obstacles)
+    R[free[idx, 0], free[idx, 1]] = 1      # o bien: R[tuple(free[idx].T)] = 1
+    return R
+
+grid = np.ones((8, 8), dtype=int)
+grid[np.unravel_index(np.random.default_rng(50).choice(64, 14, replace=False), (8, 8))] = 0
+R = recharge_points(grid, NR=5, seed=1)
+print(grid + R)   # 0 muro · 1 libre · 2 recarga
+print("puntos de recarga:", R.sum(), "· ¿alguno sobre un muro?", bool((R & (grid == 0)).any()))`;
+$('#e-cell textarea').value=SKEL;
+$('#e-sol').onclick=()=>{const c=$('#e-cell');c.querySelector('textarea').value=SOL;c.fit()};
+$('#e-reset').onclick=()=>{const c=$('#e-cell');c.querySelector('textarea').value=SKEL;c.fit()};
+
+/* ---------- 12 · obstáculos: MT19937 como np.random.seed + choice(replace=False) ---------- */
+{
+  function MT(seed){const mt=new Uint32Array(624);mt[0]=seed>>>0;for(let i=1;i<624;i++){const p=mt[i-1]^(mt[i-1]>>>30);mt[i]=(Math.imul(1812433253,p)+i)>>>0}let k=624;
+    return ()=>{if(k>=624){for(let j=0;j<624;j++){const y=(mt[j]&0x80000000)|(mt[(j+1)%624]&0x7fffffff);mt[j]=mt[(j+397)%624]^(y>>>1)^(y&1?0x9908b0df:0)}k=0}
+      let y=mt[k++];y^=y>>>11;y^=(y<<7)&0x9d2c5680;y^=(y<<15)&0xefc60000;y^=y>>>18;return y>>>0}}
+  function choice(n,size,seed){const r=MT(seed),a=range(n);
+    for(let i=n-1;i>0;i--){let m=i;m|=m>>>1;m|=m>>>2;m|=m>>>4;m|=m>>>8;m|=m>>>16;let v;while((v=(r()&m)>>>0)>i);[a[i],a[v]]=[a[v],a[i]]}return a.slice(0,size)}
+  const n=$('#o-n'),no=$('#o-no'),sd=$('#o-seed'),cell=$('#o-cell');
+  function upd(){
+    no.max=Math.min(60,(+n.value)**2);if(+no.value>+no.max)no.value=no.max;
+    const N=+n.value,No=+no.value,seed=+sd.value;
+    $('#o-nv').textContent=N;$('#o-nov').textContent=No;$('#o-seedv').textContent=seed;
+    const p=choice(N*N,No,seed),rr=p.map(x=>Math.floor(x/N)),cc=p.map(x=>x%N),set=new Set(p);
+    draw($('#o-grid'),make(N,N,(r,c)=>set.has(r*N+c)?0:1),(r,c,v)=>({c:v?'':'w'}));
+    const L=x=>'['+x.join(' ')+']';
+    $('#o-trace').innerHTML=hi(`obs_pos       # ${L(p)}\nnp.unravel_index(obs_pos, (${N}, ${N}))\n# filas    ${L(rr)}\n# columnas ${L(cc)}`);
+    cell.querySelector('textarea').value=`import numpy as np
+
+def random_obstacles(matrix, No, seed=50):
+    np.random.seed(seed)
+    N = len(matrix)
+    if No > N * N or No < 1:
+        return False
+    obs_pos = np.random.choice(N * N, size=No, replace=False)
+    # posiciones planas → coordenadas (filas, columnas)
+    matrix[np.unravel_index(obs_pos, (N, N))] = 0
+    return True
+
+matrix = np.ones((${N}, ${N}), dtype=int)
+random_obstacles(matrix, ${No}, seed=${seed})
+print(matrix)`;
+    cell.fit&&cell.fit();}
+  [n,no,sd].forEach(x=>x.addEventListener('input',upd));
+  upd();
+}
+
+/* ---------- 14 · comparar ---------- */
+{
+  const A=[[1,1,0,1],[1,0,1,1],[1,1,1,0],[0,1,1,1]];let B=A.map(r=>[...r]);const visited=new Map();
+  function render(){
+    draw($('#c-a'),A,(r,c,v)=>({c:v?'':'w',t:v}));
+    draw($('#c-b'),B,(r,c,v)=>({c:v?'':'w',t:v,l:`B[${r}, ${c}] = ${v}`}),true);
+    draw($('#c-eq'),A,(r,c,v)=>v===B[r][c]?{c:'tr',t:'T'}:{c:'fa',t:'F'});
+    const eq=A.flat().join()===B.flat().join();
+    $('#c-res').innerHTML=`np.array_equal(A, B) → <b class="${eq?'t':'f'}">${eq?'True':'False'}</b><br>(A == B).all()     → <b class="${eq?'t':'f'}">${eq?'True':'False'}</b><br>tuple(B.flatten()) → (${B.flat().join(', ')})`;
+    $('#c-vis').innerHTML=visited.size?hi(`visited = {\n${[...visited].map(([k,v])=>`  (${k}): ${v},`).join('\n')}\n}   # ${visited.size} estado(s) distinto(s)`):hi('visited = defaultdict(int)   # vacío\nkey = tuple(B.flatten())\nvisited[key] += 1');}
+  $('#c-b').onclick=e=>{const b=e.target.closest('.cell');if(!b)return;const r=+b.dataset.r,c=+b.dataset.c;B[r][c]=1-B[r][c];render()};
+  $('#c-add').onclick=()=>{const k=B.flat().join(', ');visited.set(k,(visited.get(k)||0)+1);render()};
+  $('#c-clear').onclick=()=>{visited.clear();render()};
+  render();
+}
+
+/* ---------- 15 · agregaciones ---------- */
+{
+  const G=W6,N=6,goal=[5,5];
+  const V=make(N,N,(r,c)=>G[r][c]?-(Math.abs(r-goal[0])+Math.abs(c-goal[1])):null);
+  const nsum=a=>a.filter(x=>x!==null).reduce((p,q)=>p+q,0);
+  const fl=V.flat().filter(x=>x!==null),mean=nsum(fl)/fl.length;
+  const ARW=['↑','↓','←','→'];
+  const pol=make(N,N,(r,c)=>{if(V[r][c]===null)return null;const n=[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].map(([y,x])=>y<0||x<0||y>=N||x>=N||V[y][x]===null?-Infinity:V[y][x]);let b=0;n.forEach((v,i)=>{if(v>n[b])b=i});return b});
+  const O={
+    'np.isnan(V)':{code:'np.isnan(V)          # True en los muros\nnp.isnan(V).sum()    # 11 muros'},
+    'V.max()':{code:'V.max()              # nan  ← NaN se propaga\nnp.nanmax(V)         # 0.0\nnp.nanmin(V)         # -10.0\nnp.nanmean(V)        # '+(Number.isInteger(mean)?mean.toFixed(1):+mean.toFixed(4))},
+    'np.nansum(V, axis=0)':{code:'np.nansum(V, axis=0) # recorre las filas → un total por columna\n'+fmt(range(N).map(c=>nsum(V.map(r=>r[c]))+'.'))+'   # shape (6,)'},
+    'np.nansum(V, axis=1)':{code:'np.nansum(V, axis=1) # recorre las columnas → un total por fila\n'+fmt(V.map(r=>nsum(r)+'.'))+'   # shape (6,)'},
+    'np.nanargmax(V)':{code:'s = np.nanargmax(V)              # 35  (índice plano)\nnp.unravel_index(s, V.shape)     # (5, 5) ← la meta'},
+    'V.T':{code:'V.T                  # traspuesta: V.T[i, j] == V[j, i]\nV.T.shape            # (6, 6)'},
+    'política greedy':{code:"Vn = np.nan_to_num(V, nan=-np.inf)\nP = np.pad(Vn, 1, constant_values=-np.inf)\nvecinos = np.stack([P[:-2, 1:-1],   # arriba\n                    P[2:, 1:-1],    # abajo\n                    P[1:-1, :-2],   # izquierda\n                    P[1:-1, 2:]])   # derecha → (4, 6, 6)\npolicy = vecinos.argmax(axis=0)     # (6, 6), acción 0..3"}};
+  let k='V.max()';
+  $('#v-chips').innerHTML=Object.keys(O).map(x=>`<button class="chip">${esc(x)}</button>`).join('');
+  function render(){
+    const T=k==='V.T',M=T?make(N,N,(r,c)=>V[c][r]):V;
+    draw($('#v-grid'),M,(r,c,v)=>{
+      if(v===null)return k==='np.isnan(V)'?{c:'tr',t:'T'}:{c:'w',t:'nan'};
+      if(k==='np.isnan(V)')return {c:'fa',t:'F'};
+      if(k==='política greedy')return r===goal[0]&&c===goal[1]?{c:'goal'}:{...heat(v,-10,0),t:`<span class="arw">${ARW[pol[r][c]]}</span>`};
+      const o={...heat(v,-10,0),t:v};if(k==='np.nanargmax(V)'&&v===0)o.c='hl';if(k==='V.max()'&&v===0)o.c='hl';return o});
+    $('#v-side').style.setProperty('--n',N);$('#v-bottom').style.setProperty('--n',N);
+    $('#v-side').innerHTML=k==='np.nansum(V, axis=1)'?V.map(r=>`<div class="agg on">${nsum(r)}</div>`).join(''):'';
+    $('#v-bottom').innerHTML=k==='np.nansum(V, axis=0)'?range(N).map(c=>`<div class="agg on" style="height:38px">${nsum(V.map(r=>r[c]))}</div>`).join(''):'';
+    $('#v-code').innerHTML=hi(O[k].code);
+    $$('#v-chips .chip').forEach(b=>b.classList.toggle('on',b.textContent===k));}
+  $('#v-chips').onclick=e=>{const b=e.target.closest('.chip');if(b){k=b.textContent;render()}};
+  render();
+}
+
+$$('.ncell').forEach(setupCell);
+fromHash();
+}
+</script>
+</body>
+</html>
