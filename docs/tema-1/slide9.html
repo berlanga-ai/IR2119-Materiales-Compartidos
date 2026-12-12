@@ -27,7 +27,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <body>
 <div class="wrap">
 <h1>¿Qué capacidades intelectuales humanas?</h1>
-<p class="sub">Arrastra cada etiqueta hasta el sistema que pone a prueba o demuestra esa capacidad. Si una etiqueta no encaja, volverá a su sitio con la explicación. También puedes pulsar una etiqueta y después la fila.</p>
+<p class="sub">Coloca cada etiqueta en el sistema que pone a prueba o demuestra esa capacidad: tócala y elige el sistema (en el ordenador también puedes arrastrarla). Si no encaja, verás por qué.</p>
 
 <style>
 .score{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
@@ -53,13 +53,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="score" aria-live="polite">
 <div class="pill ok"><b id="nOk">0</b>aciertos</div>
 <div class="pill bad"><b id="nBad">0</b>errores</div>
-<div class="pill"><b id="nLeft">12</b>etiquetas por colocar</div>
+<div class="pill"><b id="nLeft">12</b>pendientes</div>
 </div>
 <div class="board" id="board"></div>
 
 <style>
 .pool{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:20px 0 14px;min-height:56px}
-.chip{min-width:132px;min-height:46px;padding:8px 16px;border-radius:9px;background:var(--chip);border:1.5px solid #0a8f99;color:#062a2d;font-size:17px;font-weight:500;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;box-shadow:0 2px 0 rgba(0,0,0,.12);transition:transform .15s}
+.chip{min-width:132px;min-height:46px;padding:8px 16px;border-radius:9px;background:var(--chip);border:1.5px solid #0a8f99;color:#062a2d;font-size:17px;font-weight:500;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:grab;box-shadow:0 2px 0 rgba(0,0,0,.12);transition:transform .15s}
 .chip:hover{transform:translateY(-2px)}
 .chip.picked{outline:3px solid var(--ink);outline-offset:2px;transform:translateY(-3px)}
 .chip.ghost{position:fixed;z-index:50;pointer-events:none;cursor:grabbing;transform:rotate(-3deg) scale(1.06);box-shadow:0 12px 24px rgba(0,0,0,.25)}
@@ -78,6 +78,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .btn{min-height:46px;padding:8px 20px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font-weight:700}
 .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+@media(max-width:600px){
+ .wrap{padding-bottom:8px}
+ h1{font-size:26px}.sub{font-size:14.5px;margin-bottom:10px}
+ .score{position:sticky;top:0;z-index:20;background:var(--bg);padding:8px 0;margin:0 0 8px;gap:6px;flex-wrap:nowrap}
+ .pill{padding:6px 10px;font-size:13px;gap:5px;flex:1;justify-content:center}.pill b{font-size:18px}
+ .sys .nm{font-size:20px}
+ .zone{min-height:56px;padding:8px 10px}
+ .pool{position:sticky;bottom:0;z-index:20;margin:12px calc(-1*max(4vw,14px)) 0;padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 16px rgba(0,0,0,.08);gap:8px;max-height:36vh;overflow-y:auto}
+ .pool:empty{display:none}
+ .chip{min-width:0;flex:1 1 auto;font-size:16px;padding:6px 12px;min-height:44px}
+ .zone .chip.placed{flex:0 1 auto}
+ .fb{margin-top:12px}
+ label.snd{margin-left:0}
+}
 label.snd{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px;margin-left:auto;min-height:46px}
 label.snd input{width:20px;height:20px;accent-color:#0a8f99}
 </style>
@@ -102,6 +116,29 @@ label.snd input{width:20px;height:20px;accent-color:#0a8f99}
 .tagx{font-weight:700}
 </style>
 <section class="res" id="res" aria-live="polite"></section>
+<style>
+.scrim{position:fixed;inset:0;background:rgba(10,14,20,.45);z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;z-index:61;width:min(560px,100%);transform:translate(-50%,105%);transition:transform .25s cubic-bezier(.2,.9,.3,1);background:var(--card);border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.25);max-height:88vh;overflow:auto}
+.sheet.on{transform:translate(-50%,0)}
+.sheet h2{font-size:20px;margin:0 0 12px;line-height:1.25}
+.sheet h2 .q{display:inline-block;background:var(--chip);color:#062a2d;border-radius:8px;padding:1px 10px}
+.dest{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dest button{min-height:68px;border-radius:14px;border:1.5px solid var(--line);background:light-dark(#f6f8fa,#232b35);font-size:19px;font-weight:700;text-align:left;padding:10px 14px;display:flex;flex-direction:column;justify-content:center}
+.dest button small{font-weight:500;color:var(--mut);font-size:13px}
+.dest button:active{transform:scale(.98)}
+.dest button.tried{opacity:.45;text-decoration:line-through}
+.sheet .verdict{border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.verdict.ok{background:light-dark(#f0fdf4,#10251a);border:2px solid var(--ok)}
+.verdict.bad{background:light-dark(#fef2f2,#2a1313);border:2px solid var(--bad);animation:al .9s}
+.verdict b{display:block;font-size:18px;margin-bottom:4px}
+.verdict.ok b{color:var(--ok)}.verdict.bad b{color:var(--bad)}
+.verdict p{margin:0}
+.srow{display:flex;gap:10px;margin-top:12px}
+.srow .btn{flex:1}
+</style>
+<div class="scrim" id="back"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"></div>
 </div>
 
 <script>
@@ -170,7 +207,7 @@ const PEN=.25; // penalización por error
 let placed={},errors=0,errLog=[],okLog=[],picked=null,finished=false;
 const tagEls=[];
 
-$('#board').innerHTML=SYS.map(s=>`<div class="row"><div class="sys" id="sys-${s.k}"><button class="nm" data-info="${s.k}" aria-expanded="false">${s.n}<sup>${s.y}</sup></button><div class="ds">${s.d}</div></div><button class="zone" data-sys="${s.k}" id="z-${s.k}" aria-label="Zona de ${s.n}"><span class="ph">Suelta aquí las capacidades de ${s.n}</span></button></div>`).join('');
+$('#board').innerHTML=SYS.map(s=>`<div class="row"><div class="sys" id="sys-${s.k}"><button class="nm" data-info="${s.k}" aria-expanded="false">${s.n}<sup>${s.y}</sup></button><div class="ds">${s.d}</div></div><button class="zone" data-sys="${s.k}" id="z-${s.k}" aria-label="Zona de ${s.n}"><span class="ph">Aún sin capacidades</span></button></div>`).join('');
 $('#board').addEventListener('click',e=>{const b=e.target.closest('[data-info]');if(b){const r=$('#sys-'+b.dataset.info);const o=r.classList.toggle('open');b.setAttribute('aria-expanded',o)}});
 
 function buildPool(){
@@ -198,13 +235,14 @@ function attempt(i,sys){
     const z=$('#z-'+sys);z.querySelector('.ph')?.remove();
     c.classList.add('placed');c.classList.remove('picked');z.appendChild(c);c.title='Ver por qué';
     fb('ok',`Correcto: ${t} → ${sn}`,why);chime();
+    picked=null;mark();counts();return [1,why];
   }else{
     errors++;errLog.push([t,sys]);
     const z=$('#z-'+sys);z.classList.remove('shake');void z.offsetWidth;z.classList.add('shake');setTimeout(()=>z.classList.remove('shake'),600);
     c.classList.remove('back');void c.offsetWidth;c.classList.add('back');
     fb('bad',`No se puede asignar «${t}» a ${sn}`,why);beep();
   }
-  picked=null;mark();counts();
+  picked=null;mark();counts();return [0,why];
 }
 function mark(){for(const c of tagEls)c.classList.toggle('picked',picked===+c.dataset.i);for(const z of document.querySelectorAll('.zone'))z.classList.toggle('sel',picked!==null)}
 
@@ -213,7 +251,7 @@ function bindDrag(c){
   c.addEventListener('pointerdown',e=>{
     if(finished)return;
     const i=+c.dataset.i;
-    if(c.classList.contains('placed'))return;
+    if(c.classList.contains('placed')||e.pointerType!=='mouse')return;
     e.preventDefault();
     const sx=e.clientX,sy=e.clientY;let g=null,over=null;
     const r=c.getBoundingClientRect(),ox=sx-r.left,oy=sy-r.top;
@@ -228,12 +266,10 @@ function bindDrag(c){
       removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
       c.classList.remove('drag');
       if(g){g.remove();over?.classList.remove('hot');if(over)attempt(i,over.dataset.sys)}
-      else{picked=picked===i?null:i;mark();if(picked!==null)fb('','«'+c.dataset.t+'» seleccionada','Ahora pulsa la fila del sistema donde quieres colocarla.')}
     };
     addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
   });
-  c.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!c.classList.contains('placed')){e.preventDefault();const i=+c.dataset.i;picked=picked===i?null:i;mark();if(picked!==null)fb('','«'+c.dataset.t+'» seleccionada','Ahora pulsa (o Tab + Enter) la fila del sistema.')}});
-  c.addEventListener('click',e=>{if(c.classList.contains('placed')){e.stopPropagation();const s=placed[c.dataset.i];fb('ok',`${c.dataset.t} → ${SYS.find(x=>x.k===s).n}`,KEY[c.dataset.t][s][1])}});
+  c.addEventListener('click',e=>{if(!c.classList.contains('placed')){if(!finished)openSheet(+c.dataset.i);return}{e.stopPropagation();const s=placed[c.dataset.i];fb('ok',`${c.dataset.t} → ${SYS.find(x=>x.k===s).n}`,KEY[c.dataset.t][s][1])}});
 }
 $('#board').addEventListener('click',e=>{const z=e.target.closest('.zone');if(z&&picked!==null&&!e.target.closest('.chip'))attempt(picked,z.dataset.sys)});
 
@@ -263,9 +299,28 @@ function finish(){
 }
 $('#end').onclick=()=>{if(finished)return;const left=TAGS.length-Object.keys(placed).length;if(left&&!$('#end').dataset.warn){$('#end').dataset.warn=1;$('#end').textContent=`Quedan ${left} etiquetas: pulsa otra vez para terminar`;return}finish()};
 $('#rst').onclick=()=>{placed={};errors=0;errLog=[];okLog=[];picked=null;finished=false;
-  for(const s of SYS){$('#z-'+s.k).innerHTML=`<span class="ph">Suelta aquí las capacidades de ${s.n}</span>`}
+  for(const s of SYS){$('#z-'+s.k).innerHTML=`<span class="ph">Aún sin capacidades</span>`}
   buildPool();counts();$('#res').classList.remove('on');$('#end').disabled=false;$('#end').style.opacity=1;delete $('#end').dataset.warn;$('#end').textContent='Terminar y ver la nota';
   fb('','Nueva partida','Arrastra una etiqueta hasta un sistema.')};
+// ── panel inferior para tocar (móvil y clic) ──
+let sheetI=null,tried=[];
+function openSheet(i){sheetI=i;tried=[];drawPick();$('#back').classList.add('on');$('#sheet').classList.add('on');document.body.style.overflow='hidden';setTimeout(()=>$('#sheet').querySelector('button')?.focus(),260)}
+function closeSheet(){$('#back').classList.remove('on');$('#sheet').classList.remove('on');document.body.style.overflow='';const c=tagEls[sheetI];sheetI=null;if(c&&!c.classList.contains('placed'))c.focus({preventScroll:true})}
+function drawPick(verdict=''){
+  const t=tagEls[sheetI].dataset.t;
+  $('#sheet').innerHTML=`${verdict}<h2 id="shT">¿Dónde colocas <span class="q">${t}</span>?</h2><div class="dest">${SYS.map(s=>`<button data-to="${s.k}" class="${tried.includes(s.k)?'tried':''}">${s.n}<small>${s.y}</small></button>`).join('')}</div><div class="srow"><button class="btn ghost" data-close>Cancelar</button></div>`;
+}
+$('#sheet').addEventListener('click',e=>{
+  if(e.target.closest('[data-close]')){closeSheet();return}
+  const b=e.target.closest('[data-to]');if(!b||sheetI===null)return;
+  const sys=b.dataset.to,t=tagEls[sheetI].dataset.t,sn=SYS.find(s=>s.k===sys).n;
+  const [ok,why]=attempt(sheetI,sys);
+  const v=x=>{const d=document.createElement('div');d.textContent=x;return d.innerHTML};
+  if(ok){$('#sheet').innerHTML=`<div class="verdict ok"><b>✓ Correcto: ${t} → ${sn}</b><p>${v(why)}</p></div><div class="srow"><button class="btn" data-close>Continuar</button></div>`;$('#sheet').querySelector('.btn').focus()}
+  else{tried.push(sys);drawPick(`<div class="verdict bad" role="alert"><b>✗ «${t}» no va en ${sn}</b><p>${v(why)}</p></div>`);if(navigator.vibrate)try{navigator.vibrate(200)}catch(e){}}
+});
+$('#back').onclick=closeSheet;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetI!==null)closeSheet()});
 buildPool();counts();
 }
 </script>
