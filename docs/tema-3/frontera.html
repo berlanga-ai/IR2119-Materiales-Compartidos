@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La frontera: juego de búsqueda en grafos</title>
+<meta name="claude:search" content="Juego interactivo para practicar la búsqueda en un grafo de estados y acciones con seis nodos y acciones a1 y a2 de coste 1 y 2. El jugador extrae nodos de la frontera según BFS, DFS o coste uniforme, decide qué sucesores entran, y reconstruye el plan siguiendo los backpointers. Grafo dirigido dibujado en SVG con nodos de colores, cola de frontera, conjunto de explorados, puntuación y registro de pasos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0f1218);--card:light-dark(#ffffff,#181c25);--ink:light-dark(#141821,#e9ecf3);--soft:light-dark(#5b6272,#a3aaba);--line:light-dark(#d9dde7,#2b3140);--edge:light-dark(#6d7384,#7c8396);--fr:#2f6fe0;--fr-bg:light-dark(#e3ecfd,#1a2a4a);--ex:light-dark(#b9bec9,#4a5163);--start:#e0402f;--goal:#25a546;--cur:#f2a51a;--bad:light-dark(#c62f20,#ff7a6b);--good:light-dark(#1d8a3a,#5fd37e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Lexend,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--fr);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:22px 16px 10px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(28px,4vw,40px)}
+header p{margin:4px 0 0;color:var(--soft)}
+.score{display:flex;gap:18px;font-family:Lexend,sans-serif}
+.score b{display:block;font-size:30px;line-height:1}
+.score span{font-size:13px;color:var(--soft)}
+</style>
+<header>
+  <div>
+    <h1>La frontera</h1>
+    <p>Haz tú el bucle de búsqueda: extrae, expande y reconstruye el plan.</p>
+  </div>
+  <div class="score"><div><b id="pts">0</b><span>puntos</span></div><div><b id="steps">0</b><span>extracciones</span></div><div><b id="errs">0</b><span>fallos</span></div></div>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:0 16px 24px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.board{padding:10px 10px 14px;position:relative}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:6px 6px 0}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:10px 14px;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--fr);color:#fff}
+label.sel{display:flex;align-items:center;gap:6px;color:var(--soft);font-size:15px}
+select{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+svg#g{width:100%;height:auto;display:block;touch-action:manipulation}
+.ed path{fill:none;stroke:var(--edge);stroke-width:2.2;transition:stroke .2s,stroke-width .2s}
+.ed.tree path{stroke:var(--fr);stroke-width:4}
+.ed.cand path{stroke:var(--cur);stroke-width:4.5}
+.ed.plan path{stroke:var(--goal);stroke-width:6}
+.lab rect{fill:var(--card);stroke:var(--line)}
+.lab text{font:600 15px Lexend,sans-serif;fill:var(--ink)}
+.nd{cursor:pointer}
+.nd circle.b{fill:var(--card);stroke:var(--edge);stroke-width:2.5;transition:fill .2s}
+.nd text.n{font:600 20px Lexend,sans-serif;fill:var(--ink);pointer-events:none}
+.nd.fr circle.b{fill:var(--fr);stroke:var(--fr)} .nd.fr text.n{fill:#fff}
+.nd.ex circle.b{fill:var(--ex);stroke:var(--ex)}
+.nd.cur circle.b{fill:var(--cur);stroke:var(--cur)} .nd.cur text.n{fill:#1b1300}
+.nd.pick circle.b{stroke:var(--cur);stroke-width:6}
+.nd.inplan circle.b{fill:var(--goal);stroke:var(--goal)} .nd.inplan text.n{fill:#fff}
+.nd .ring{fill:none;stroke-width:5}
+.nd .gtag{font:700 14px "Atkinson Hyperlegible",sans-serif;fill:var(--soft);pointer-events:none}
+.nd .role{font:700 13px "Atkinson Hyperlegible",sans-serif;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--soft);padding:0 8px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px}
+.cost{font-size:14px;color:var(--soft);padding:0 8px}
+</style>
+<main>
+  <section class="card board" aria-label="Grafo de estados y acciones">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Estrategia">
+        <button data-s="bfs" aria-pressed="true">BFS · FIFO</button>
+        <button data-s="dfs" aria-pressed="false">DFS · LIFO</button>
+        <button data-s="ucs" aria-pressed="false">Coste uniforme</button>
+      </div>
+      <label class="sel">Inicio <select id="start"></select></label>
+      <label class="sel">Objetivo <select id="goal"></select></label>
+    </div>
+    <svg id="g" viewBox="0 0 600 470" role="img" aria-label="Grafo dirigido de seis nodos"></svg>
+    <div class="legend">
+      <span><i style="background:var(--fr)"></i>en la frontera</span>
+      <span><i style="background:var(--ex)"></i>explorado</span>
+      <span><i style="background:var(--cur)"></i>expandiendo</span>
+      <span><i style="border:3px solid var(--start)"></i>inicio</span>
+      <span><i style="border:3px solid var(--goal)"></i>objetivo</span>
+    </div>
+    <p class="cost">cost(a1) = 1 · cost(a2) = 2. Las flechas azules son los backpointers del árbol de búsqueda; g es el path_cost desde el inicio.</p>
+  </section>
+
+<style>
+.side{display:flex;flex-direction:column;gap:16px}
+.task{border-left:6px solid var(--fr)}
+.task.ok{border-left-color:var(--goal)} .task.ko{border-left-color:var(--bad)}
+.task h2{font-size:22px;margin-bottom:6px}
+.task p{margin:0}
+#fb{margin-top:10px;font-weight:700;min-height:1.5em}
+#fb.good{color:var(--good)} #fb.bad{color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;min-height:44px;text-align:start}
+.chip[aria-pressed=true]{border-color:var(--cur);background:color-mix(in srgb,var(--cur) 18%,var(--card))}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;background:var(--fr);color:#fff;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:400}
+.btn[hidden]{display:none}
+h3{font-size:17px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
+h3 small{font:400 14px "Atkinson Hyperlegible",sans-serif;color:var(--soft)}
+.queue{display:flex;flex-wrap:wrap;gap:8px;min-height:52px;align-items:stretch}
+.q{border:0;border-radius:12px;background:var(--fr-bg);border:2px solid var(--fr);padding:6px 10px;min-height:44px;text-align:start;line-height:1.25}
+.q b{font-family:Lexend,sans-serif;font-size:18px}
+.q small{display:block;font-size:13px;color:var(--soft)}
+.empty{color:var(--soft);font-style:italic;align-self:center}
+.xs{display:flex;flex-wrap:wrap;gap:6px}
+.x{background:var(--ex);color:light-dark(#1d212b,#eef0f5);border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font:600 15px Lexend,sans-serif}
+</style>
+  <aside class="side">
+    <section class="card task" id="task" aria-live="polite">
+      <h2 id="tt"></h2>
+      <p id="td"></p>
+      <div class="chips" id="chips"></div>
+      <p id="fb"></p>
+      <div class="acts">
+        <button class="btn" id="ok" hidden>Confirmar sucesores</button>
+        <button class="btn ghost" id="hint">Pista (−2)</button>
+        <button class="btn ghost" id="auto">Hazlo por mí</button>
+        <button class="btn ghost" id="again">Reiniciar</button>
+      </div>
+    </section>
+    <section class="card">
+      <h3>Frontera <small id="qrule"></small></h3>
+      <div class="queue" id="queue"></div>
+    </section>
+    <section class="card">
+      <h3>Explorados <small>tabla hash de visitados</small></h3>
+      <div class="xs" id="xs"></div>
+    </section>
+  </aside>
+</main>
+
+<style>
+.logwrap{max-width:1240px;margin:0 auto;padding:0 16px 40px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;color:var(--soft)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:16px}
+.rules p{margin:6px 0 0;color:var(--soft)}
+.rules h3{margin:0}
+</style>
+<section class="logwrap">
+  <div class="card">
+    <h3>Registro de la búsqueda <small>cada nodo: state, parent, action, path_cost</small></h3>
+    <div class="scroll"><table class="stack"><thead><tr><th>Paso</th><th>Sale</th><th>Entran (state ← parent, action, g)</th><th>Frontera después</th></tr></thead><tbody id="log"></tbody></table></div>
+  </div>
+  <div class="rules">
+    <div class="card"><h3>BFS · cola FIFO</h3><p>Sale el nodo que lleva más tiempo en la frontera. Explora por niveles: encuentra el plan con menos acciones, no necesariamente el más barato.</p></div>
+    <div class="card"><h3>DFS · pila LIFO</h3><p>Sale el último nodo insertado. Baja en profundidad y solo guarda el camino actual, pero puede dar un plan largo o caro.</p></div>
+    <div class="card"><h3>Coste uniforme · cola de prioridad</h3><p>Sale el nodo de menor g. Si un sucesor ya está en la frontera con más coste, se actualiza. El objetivo se comprueba al extraerlo, y así el plan es óptimo.</p></div>
+  </div>
+</section>
+
+<script>
+{
+const COST={a1:1,a2:2};
+const E=[[1,2,'a1'],[1,3,'a2'],[2,4,'a2'],[2,6,'a1'],[3,4,'a1'],[3,5,'a2'],[4,5,'a1'],[4,6,'a2'],[6,4,'a1'],[6,5,'a2'],[5,1,'a2']];
+const P={1:[60,262],2:[200,120],3:[212,300],4:[320,212],5:[300,392],6:[530,212]};
+const C={'1-2':[92,128],'1-3':[130,258],'2-4':[292,112],'2-6':[385,8],'3-4':[238,212],'3-5':[205,378],'4-5':[318,300],'4-6':[425,278],'6-4':[425,180],'6-5':[585,395],'5-1':[55,485]};
+const IDS=[1,2,3,4,5,6], R=24;
+const NAMES={bfs:'BFS',dfs:'DFS',ucs:'Coste uniforme'};
+const $=s=>document.querySelector(s);
+const succ=id=>E.filter(e=>e[0]===id).map(([a,b,ac])=>({to:b,ac,c:COST[ac]})).sort((x,y)=>x.to-y.to);
+let S, strat='bfs';
+
+// Dibujo del grafo
+const svg=$('#g');
+const unit=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);return[dx/l,dy/l]};
+let html='<defs>'+['n','t','c','p'].map(k=>`<marker id="m${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--${{n:'edge',t:'fr',c:'cur',p:'goal'}[k]})"/></marker>`).join('')+'</defs>';
+E.forEach(([a,b,ac])=>{
+  const s=P[a],e=P[b],c=C[a+'-'+b],u1=unit(s,c),u2=unit(c,e);
+  const s2=[s[0]+u1[0]*R,s[1]+u1[1]*R],e2=[e[0]-u2[0]*(R+3),e[1]-u2[1]*(R+3)];
+  const mx=.25*s[0]+.5*c[0]+.25*e[0],my=.25*s[1]+.5*c[1]+.25*e[1];
+  html+=`<g class="ed" id="e${a}-${b}"><path d="M${s2} Q${c} ${e2}" marker-end="url(#mn)"/></g>`;
+  html+=`<g class="lab"><rect x="${mx-26}" y="${my-13}" width="52" height="26" rx="13"/><text x="${mx}" y="${my+5}" text-anchor="middle">${ac}·${COST[ac]}</text></g>`;
+});
+IDS.forEach(i=>{const[x,y]=P[i];html+=`<g class="nd" id="n${i}" tabindex="0" role="button" aria-label="Nodo ${i}"><circle class="ring" cx="${x}" cy="${y}" r="${R+7}"/><circle class="b" cx="${x}" cy="${y}" r="${R}"/><text class="n" x="${x}" y="${y+7}" text-anchor="middle">${i}</text><text class="gtag" x="${x}" y="${y-R-12}" text-anchor="middle"></text><text class="role" x="${x}" y="${y+R+24}" text-anchor="middle"></text></g>`});
+svg.innerHTML=html;
+const MK={tree:'mt',cand:'mc',plan:'mp'};
+
+['start','goal'].forEach((k,j)=>{$('#'+k).innerHTML=IDS.map(i=>`<option value="${i}">${i}</option>`).join('');$('#'+k).value=j?6:1});
+
+function dijkstra(a,b){const d={};IDS.forEach(i=>d[i]=Infinity);d[a]=0;const done=new Set();while(true){let u=null;IDS.forEach(i=>{if(!done.has(i)&&d[i]<Infinity&&(u===null||d[i]<d[u]))u=i});if(u===null)break;done.add(u);succ(u).forEach(s=>{if(d[u]+s.c<d[s.to])d[s.to]=d[u]+s.c})}return d[b]}
+
+function reset(){
+  let st=+$('#start').value,gl=+$('#goal').value;
+  if(st===gl){gl=st===6?1:6;$('#goal').value=gl}
+  S={start:st,goal:gl,F:[{id:st,parent:null,ac:null,g:0}],X:new Set(),rec:{[st]:{id:st,parent:null,ac:null,g:0}},phase:'pop',cur:null,pts:0,errs:0,steps:0,log:[],sel:new Set(),planAt:null,path:[],tone:''};
+  fb('','');render();
+}
+function fb(t,c){const e=$('#fb');e.textContent=t;e.className=c||''}
+function expPop(){const F=S.F;if(strat==='bfs')return F[0];if(strat==='dfs')return F[F.length-1];return F.reduce((m,r)=>r.g<m.g?r:m,F[0])}
+function expIns(){const cur=S.cur;return succ(cur.id).filter(s=>{if(S.X.has(s.to))return false;const f=S.F.find(r=>r.id===s.to);if(!f)return true;return strat==='ucs'&&cur.g+s.c<f.g})}
+const fstr=()=>S.F.length?S.F.map(r=>strat==='ucs'?`${r.id}(${r.g})`:r.id).join(', '):'vacía';
+const why={bfs:'FIFO: sale el que lleva más tiempo en la frontera, el primero de la cola.',dfs:'LIFO: sale el último que entró, el del final de la cola.',ucs:'Prioridad: sale el de menor coste g; si empatan, el que entró antes.'};
+
+function pop(id,auto){
+  if(S.phase!=='pop')return;
+  const e=expPop();
+  if(id!==e.id){S.pts-=5;S.errs++;fb(S.F.some(r=>r.id===id)?`No: el nodo ${id} está en la frontera, pero no le toca. ${why[strat]}`:`El nodo ${id} no está en la frontera: solo se extraen nodos azules.`,'bad');render();return}
+  if(!auto)S.pts+=10;
+  S.F.splice(S.F.indexOf(e),1);S.X.add(id);S.cur=e;S.steps++;
+  if(strat==='ucs'&&id===S.goal){S.log.push({k:S.steps,out:id,ins:'(objetivo al extraer)',f:fstr()});return win()}
+  S.phase='expand';S.sel=new Set();
+  fb(auto?'':'Correcto. '+why[strat].split(':')[0]+'.','good');render();
+}
+function toggle(id){if(S.phase!=='expand')return;if(!succ(S.cur.id).some(s=>s.to===id))return;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);render()}
+function confirmIns(auto){
+  if(S.phase!=='expand')return;
+  const exp=expIns(),want=new Set(exp.map(s=>s.to));
+  const miss=[...want].filter(i=>!S.sel.has(i)),extra=[...S.sel].filter(i=>!want.has(i));
+  if(auto){}else if(!miss.length&&!extra.length){S.pts+=10;fb('Correcto: esos son los sucesores que entran.','good')}
+  else{S.pts-=5;S.errs++;const r=[];
+    extra.forEach(i=>r.push(S.X.has(i)?`${i} ya está explorado`:S.F.some(f=>f.id===i)?(strat==='ucs'?`${i} ya está en la frontera con un g igual o menor`:`${i} ya está en la frontera`):`${i} no debía entrar`));
+    miss.forEach(i=>{const f=S.F.find(x=>x.id===i);r.push(f?`${i} debía actualizarse: ahora llega con menos coste`:`faltaba ${i}, que no estaba ni explorado ni en la frontera`)});
+    fb('Corregido: '+r.join('; ')+'.','bad')}
+  const ins=[];
+  exp.forEach(s=>{const r={id:s.to,parent:S.cur.id,ac:s.ac,g:S.cur.g+s.c};const k=S.F.findIndex(f=>f.id===s.to);if(k>=0)S.F[k]=r;else S.F.push(r);S.rec[s.to]=r;ins.push(`${s.to} ← ${S.cur.id}, ${s.ac}, g=${r.g}`)});
+  S.log.push({k:S.steps,out:S.cur.id,ins:ins.join(' · ')||'ninguno',f:fstr()});
+  S.cur=null;S.sel=new Set();
+  if(strat!=='ucs'&&S.F.some(r=>r.id===S.goal))return win();
+  if(!S.F.length){S.phase='fail';S.tone='ko';render();return}
+  S.phase='pop';render();
+}
+function win(){S.phase='plan';S.planAt=S.goal;S.path=[S.goal];S.tone='ok';S.cur=null;render()}
+function plan(id,auto){
+  if(S.phase!=='plan')return;
+  const p=S.rec[S.planAt].parent;
+  if(id!==p){S.pts-=3;S.errs++;fb(`No: el backpointer de ${S.planAt} apunta a otro nodo. Mira la flecha azul que llega a ${S.planAt} en el árbol.`,'bad');render();return}
+  if(!auto)S.pts+=5;S.path.unshift(id);S.planAt=id;fb('','');
+  if(id===S.start)S.phase='done';
+  render();
+}
+function step(){
+  if(S.phase==='pop')pop(expPop().id,true);
+  else if(S.phase==='expand'){S.sel=new Set(expIns().map(s=>s.to));confirmIns(true)}
+  else if(S.phase==='plan')plan(S.rec[S.planAt].parent,true);
+}
+function hint(){
+  let t='';
+  if(S.phase==='pop')t=`Le toca salir al nodo ${expPop().id}. ${why[strat]}`;
+  else if(S.phase==='expand'){const x=expIns().map(s=>s.to);t=x.length?`Entran: ${x.join(', ')}.`:'No entra ninguno: todos están explorados o ya en la frontera.'}
+  else if(S.phase==='plan')t=`El padre de ${S.planAt} es ${S.rec[S.planAt].parent}.`;
+  else return;
+  S.pts-=2;fb(t,'');render();
+}
+
+function render(){
+  $('#pts').textContent=S.pts;$('#steps').textContent=S.steps;$('#errs').textContent=S.errs;
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===strat));
+  const inF=new Set(S.F.map(r=>r.id)),cand=S.phase==='expand'?S.cur.id:null,pe=new Set();
+  for(let i=1;i<S.path.length;i++)pe.add(S.path[i-1]+'-'+S.path[i]);
+  E.forEach(([a,b])=>{const g=$(`#e${a}-${b}`),k=a+'-'+b;let c='';
+    if(pe.has(k))c='plan';else if(cand===a)c='cand';else if(S.rec[b]&&S.rec[b].parent===a&&b!==S.start)c='tree';
+    g.setAttribute('class','ed '+c);g.firstChild.setAttribute('marker-end',`url(#${MK[c]||'mn'})`)});
+  IDS.forEach(i=>{const g=$('#n'+i);let c='nd';
+    if(S.path.includes(i)&&S.phase!=='pop')c+=' inplan';else if(cand===i)c+=' cur';else if(inF.has(i))c+=' fr';else if(S.X.has(i))c+=' ex';
+    if(S.phase==='expand'&&S.sel.has(i))c+=' pick';
+    g.setAttribute('class',c);
+    const ring=g.querySelector('.ring');ring.style.stroke=i===S.start?'var(--start)':i===S.goal?'var(--goal)':'transparent';
+    g.querySelector('.gtag').textContent=S.rec[i]?'g='+S.rec[i].g:'';
+    const role=g.querySelector('.role');role.textContent=i===S.start?'inicio':i===S.goal?'objetivo':'';role.style.fill=i===S.start?'var(--start)':'var(--goal)'});
+  // tarea
+  const T={pop:['Extrae un nodo',`Estrategia ${NAMES[strat]}. Pulsa en el grafo o en la cola el nodo que sale ahora de la frontera; se marcará como explorado.`],
+    expand:[`Expande el nodo ${S.cur&&S.cur.id}`,'Marca los sucesores que deben entrar en la frontera (en el grafo o aquí abajo) y confirma. Solo entran los no explorados'+(strat==='ucs'?', o los que ya están en la frontera si ahora llegan con menos coste.':' que tampoco estén ya en la frontera.')],
+    plan:['¡ÉXITO! Reconstruye el plan',`${strat==='ucs'?'El objetivo ha salido de la frontera.':'El objetivo ha entrado en la frontera.'} Sigue los backpointers hacia atrás: pulsa el padre de ${S.planAt}.`],
+    fail:['FALLO','La frontera se ha quedado vacía sin alcanzar el objetivo: no hay plan desde este inicio.'],
+    done:['Plan encontrado','']};
+  let [tt,td]=T[S.phase];
+  if(S.phase==='done'){const acts=S.path.slice(1).map(i=>S.rec[i].ac),cost=S.rec[S.goal].g,opt=dijkstra(S.start,S.goal);
+    td=`Plan: ${S.path.join(' → ')} con acciones [${acts.join(', ')}]. Coste ${cost}, ${acts.length} acciones, ${S.steps} extracciones. `+(cost===opt?'Es óptimo.':`No es óptimo: el plan más barato cuesta ${opt}. Prueba con coste uniforme.`)}
+  $('#tt').textContent=tt;$('#td').textContent=td;
+  $('#task').className='card task '+(S.phase==='plan'||S.phase==='done'?'ok':S.phase==='fail'?'ko':'');
+  $('#chips').innerHTML=S.phase==='expand'?succ(S.cur.id).map(s=>`<button class="chip" data-c="${s.to}" aria-pressed="${S.sel.has(s.to)}">→ ${s.to} <small>(${s.ac}, +${s.c}) g=${S.cur.g+s.c}</small></button>`).join(''):'';
+  $('#ok').hidden=S.phase!=='expand';
+  $('#hint').hidden=$('#auto').hidden=S.phase==='done'||S.phase==='fail';
+  $('#qrule').textContent={bfs:'sale el primero (izquierda)',dfs:'sale el último (derecha)',ucs:'sale el de menor g'}[strat];
+  $('#queue').innerHTML=S.F.length?S.F.map(r=>`<button class="q" data-q="${r.id}"><b>${r.id}</b><small>g=${r.g}${r.parent?` · ← ${r.parent}, ${r.ac}`:' · inicial'}</small></button>`).join(''):'<span class="empty">vacía</span>';
+  $('#xs').innerHTML=S.X.size?[...S.X].map(i=>`<span class="x">${i}</span>`).join(''):'<span class="empty">ninguno todavía</span>';
+  $('#log').innerHTML=S.log.map(l=>`<tr><td>${l.k}</td><td>${l.out}</td><td>${l.ins}</td><td>${l.f}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Frontera inicial: '+S.start+'</td></tr>';
+}
+function clickNode(i){if(S.phase==='pop')pop(i);else if(S.phase==='expand')toggle(i);else if(S.phase==='plan')plan(i)}
+IDS.forEach(i=>{const g=$('#n'+i);g.addEventListener('click',()=>clickNode(i));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();clickNode(i)}})});
+$('#queue').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)clickNode(+b.dataset.q)});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)toggle(+b.dataset.c)});
+$('#ok').addEventListener('click',()=>confirmIns(false));
+$('#auto').addEventListener('click',step);
+$('#hint').addEventListener('click',hint);
+$('#again').addEventListener('click',reset);
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{strat=b.dataset.s;reset()}));
+['start','goal'].forEach(k=>$('#'+k).addEventListener('change',reset));
+reset();
+}
+</script>
+</body>
+</html>
