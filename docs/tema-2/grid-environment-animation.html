@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid World con visión parcial</title>
+<meta name="claude:search" content="Videojuego de grid world en el que un robot se mueve con una cruceta de mando y solo ve las celdas a su alrededor. Interruptores cambian el tipo de entorno: observable o no, determinista o con resbalones, estático o con obstáculos móviles, discreto o continuo, uno o dos agentes, con un panel que clasifica el entorno y un modo pregunta. Estilo pixel art de juego de puzle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07090d;--case:#14171f;--case2:#1d2230;--ink:#e9edf5;--mute:#8b93a7;--blue:#0074D9;--sky:#7FDBFF;--yel:#FFDC00;--red:#FF4136;--grn:#2ECC40;--org:#FF851B;--mag:#F012BE;--mar:#870C25;--gray:#AAAAAA}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Pixelify Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.px{font-family:"Press Start 2P",monospace;font-weight:400}
+h2{font-size:11px;margin:0 0 12px;line-height:1.6}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.case{background:var(--case);border:3px solid #000;box-shadow:0 0 0 3px var(--case2),0 18px 40px #000a;border-radius:18px;padding:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:22px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(15px,2.6vw,22px);margin:0;line-height:1.4}
+header h1 b{color:var(--yel);font-weight:400}
+header p{margin:0;color:var(--mute);font-size:15px}
+</style>
+<header>
+  <h1>GRID WORLD <b>·</b> visión parcial</h1>
+  <p>IR2119 · Agentes inteligentes · tipos de entorno y agentes</p>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:8px 16px 18px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.screen{position:relative;background:#000;border:4px solid #000;border-radius:8px;box-shadow:inset 0 0 0 2px #2a3142;aspect-ratio:1;overflow:hidden}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.hud{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;margin-bottom:10px;font-size:10px;line-height:1.8}
+.hud span b{color:var(--yel);font-weight:400}
+.bar{height:10px;background:#000;border:2px solid #2a3142;margin-top:10px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--grn);width:0;transition:width .2s}
+.toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--red);color:#000;font:10px "Press Start 2P",monospace;padding:8px 10px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.toast.slip{background:var(--sky)}
+.shake{animation:sh .22s}
+@keyframes sh{25%{transform:translate(-5px,0)}50%{transform:translate(5px,0)}75%{transform:translate(-3px,0)}}
+.win{position:absolute;inset:0;display:none;place-items:center;text-align:center;background:#000c;font:12px/2 "Press Start 2P",monospace;color:var(--grn)}
+.win.on{display:grid}
+</style>
+<main>
+<section class="case" aria-label="Pantalla del juego">
+  <div class="hud px">
+    <span>PASOS <b id="hSteps">0</b></span>
+    <span>CHOQUES <b id="hBumps">0</b></span>
+    <span>RESBALONES <b id="hSlips">0</b></span>
+    <span>M <b id="hCov">0%</b></span>
+  </div>
+  <div class="screen" id="screen">
+    <canvas id="cv" width="640" height="640" aria-label="Grid world"></canvas>
+    <div class="toast" id="toast">¡MURO! do_action → False</div>
+    <div class="win" id="win"><div>EXPLORACIÓN<br>COMPLETA<br><span style="color:var(--yel)" id="winTxt"></span></div></div>
+  </div>
+  <div class="bar" title="Cobertura explorada"><i id="covBar"></i></div>
+</section>
+
+<style>
+.side{display:grid;gap:18px;align-content:start}
+.pad{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center}
+.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
+.dpad button{background:#2a3142;border:3px solid #000;border-radius:10px;font-size:22px;box-shadow:0 4px 0 #000;transition:transform .05s}
+.dpad button:active,.dpad button.hit{transform:translateY(3px);box-shadow:0 1px 0 #000;background:var(--blue)}
+.dpad .c{background:#1d2230;border-radius:50%}
+.btns{display:grid;gap:10px}
+.btns button{min-height:44px;background:#2a3142;border:3px solid #000;border-radius:22px;padding:6px 14px;font:9px/1.4 "Press Start 2P",monospace;box-shadow:0 4px 0 #000;text-align:center}
+.btns button.go{background:var(--grn);color:#000}
+.keys{font-size:14px;color:var(--mute);margin:10px 0 0}
+.sens{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
+.mat{display:grid;gap:3px;font:11px "Press Start 2P",monospace}
+.mat span{width:26px;height:26px;display:grid;place-items:center;border-radius:3px}
+.m1{background:#12355b;color:var(--sky)}.m0{background:var(--mar);color:#ffb3c0}.mx{background:var(--yel);color:#000}.mb{background:var(--mag);color:#000}.mq{background:#000;color:#444;border:1px solid #222}
+.kv{font-size:15px;display:grid;gap:4px}
+.kv b{font-weight:600;color:var(--yel)}
+.path{font:16px/1.6 "Pixelify Sans",sans-serif;color:var(--sky);word-break:break-all;max-height:4.8em;overflow:hidden;margin:8px 0 0}
+</style>
+<div class="side">
+  <section class="case" aria-label="Mando">
+    <div class="pad">
+      <div class="dpad" role="group" aria-label="Acciones">
+        <span></span><button data-a="up" aria-label="up">▲</button><span></span>
+        <button data-a="left" aria-label="left">◀</button><span class="c"></span><button data-a="right" aria-label="right">▶</button>
+        <span></span><button data-a="down" aria-label="down">▼</button><span></span>
+      </div>
+      <div class="btns">
+        <button id="bAuto" class="go">▶ AUTO</button>
+        <button id="bStep">PASO AGENTE</button>
+        <button id="bReset">REINICIAR</button>
+        <button id="bNew">NUEVO MAPA</button>
+      </div>
+    </div>
+    <p class="keys">Flechas o WASD mueven al robot · Espacio: un paso del agente automático · R reinicia · N mapa nuevo.</p>
+  </section>
+
+  <section class="case" aria-label="Percepciones">
+    <h2>PERCEPTS · get_percepts()</h2>
+    <div class="sens">
+      <div class="mat" id="mat"></div>
+      <div class="kv">
+        <div>"vision": matriz <b id="kDim">3×3</b> (1 libre, 0 bloqueada, B otro agente)</div>
+        <div>"position": <b id="kPos">[0, 0]</b></div>
+        <div>acción pedida: <b id="kAct">—</b></div>
+        <div>acción real: <b id="kReal">—</b></div>
+        <div>do_action → <b id="kRes">—</b></div>
+      </div>
+    </div>
+    <div class="path" id="path" aria-label="Camino recorrido"></div>
+  </section>
+</div>
+</main>
+
+<style>
+.band{max-width:1240px;margin:0 auto;padding:0 16px 18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+@media(max-width:1000px){.band{grid-template-columns:minmax(0,1fr)}}
+.cfg{display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.row label{font-size:15px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{min-height:40px;min-width:44px;padding:4px 10px;background:#000;border:2px solid #2a3142;border-radius:6px;font-size:15px}
+.seg button.on{background:var(--sky);color:#000;border-color:var(--sky)}
+.note{font-size:14px;color:var(--mute);margin:0}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{min-height:40px;padding:4px 12px;background:#2a3142;border:2px solid #000;border-radius:20px;font-size:15px}
+.presets button:hover{background:var(--yel);color:#000}
+.cls{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.cls li{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px;align-items:baseline;border-bottom:1px dashed #2a3142;padding-bottom:6px;font-size:15px}
+.cls li span{color:var(--mute)}
+.cls li b{font-weight:600;color:var(--yel)}
+.cls li b.hid{color:#000;background:#2a3142;border-radius:4px;padding:0 8px;letter-spacing:.2em}
+.qbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.qbar button{min-height:40px;padding:4px 12px;background:#000;border:2px solid #2a3142;border-radius:6px;font-size:15px}
+.qbar button.on{background:var(--yel);color:#000;border-color:var(--yel)}
+</style>
+<section class="band" aria-label="Configuración">
+  <div class="case cfg">
+    <h2>AGENTE</h2>
+    <div class="row"><label>Radio de percepción</label><div class="seg" id="sRad"><button data-v="1" class="on">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+    <div class="row"><label>Memoria</label><div class="seg" id="sMem"><button data-v="0">Reflejo</button><button data-v="1" class="on">Con modelo</button></div></div>
+    <div class="row"><label>KB inicial</label><div class="seg" id="sKB"><button data-v="0">Nada</button><button data-v="1" class="on">Muro exterior</button></div></div>
+    <div class="row"><label>Ver como</label><div class="seg" id="sView"><button data-v="agent" class="on">Agente</button><button data-v="env">Entorno</button></div></div>
+    <p class="note" id="polNote"></p>
+  </div>
+
+  <div class="case cfg">
+    <h2>ENTORNO</h2>
+    <div class="row"><label>Observable</label><div class="seg" id="sObs"><button data-v="partial" class="on">Parcial</button><button data-v="total">Total</button></div></div>
+    <div class="row"><label>Determinista</label><div class="seg" id="sDet"><button data-v="1" class="on">Sí</button><button data-v="0">No</button></div></div>
+    <div class="row"><label>Obstáculos móviles</label><div class="seg" id="sDyn"><button data-v="0" class="on">No</button><button data-v="1">Sí</button></div></div>
+    <div class="row"><label>Movimiento</label><div class="seg" id="sCont"><button data-v="0" class="on">Discreto</button><button data-v="1">Continuo</button></div></div>
+    <div class="row"><label>Agentes</label><div class="seg" id="sMulti"><button data-v="0" class="on">Uno</button><button data-v="1">Dos</button></div></div>
+    <div class="row"><label>Densidad de obstáculos</label><div class="seg" id="sDen"><button data-v=".12">Baja</button><button data-v=".2" class="on">Media</button><button data-v=".3">Alta</button></div></div>
+    <div class="presets" aria-label="Preajustes"><button data-p="lab">Laboratorio</button><button data-p="puzzle">Puzle</button><button data-p="real">Mundo real</button></div>
+  </div>
+
+  <div class="case">
+    <h2>¿QUÉ TIPO DE ENTORNO ES?</h2>
+    <ul class="cls" id="cls"></ul>
+    <div class="qbar"><button id="bQuiz">Modo pregunta</button><button id="bReveal" hidden>Revelar</button></div>
+    <p class="note" style="margin-top:10px">En modo pregunta, cambia un interruptor y pide a la clase que clasifique el entorno antes de revelar.</p>
+  </div>
+</section>
+
+<style>
+.legend{max-width:1240px;margin:0 auto;padding:0 16px 34px;display:flex;flex-wrap:wrap;gap:10px 22px;font-size:15px;color:var(--mute)}
+.legend i{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:7px;border:1px solid #000}
+</style>
+<div class="legend">
+  <span><i style="background:var(--yel)"></i>robot (agente)</span>
+  <span><i style="background:var(--mag)"></i>otro agente</span>
+  <span><i style="background:#1f5fa0"></i>libre, percibida ahora</span>
+  <span><i style="background:#0d1c2e"></i>libre, recordada</span>
+  <span><i style="background:var(--red)"></i>obstáculo fijo</span>
+  <span><i style="background:var(--org)"></i>obstáculo móvil</span>
+  <span><i style="background:var(--gray)"></i>muro exterior</span>
+  <span><i style="background:#000;border-color:#333"></i>desconocido</span>
+</div>
+
+<script>
+{
+const N=16, $=id=>document.getElementById(id), cv=$('cv'), g=cv.getContext('2d');
+const MOV={up:[-1,0],down:[1,0],left:[0,-1],right:[0,1]}, ARW={up:'↑',down:'↓',left:'←',right:'→'};
+const PERP={up:['left','right'],down:['left','right'],left:['up','down'],right:['up','down']};
+const HALF=.32, STEP=.25;
+let cfg={rad:1,mem:1,kb:1,view:'agent',den:.2,obs:'partial',det:1,dyn:0,cont:0,multi:0};
+let grid,start,pos,known,seenEver,visited,path,steps,bumps,slips,timer=null,world=null,tick=0,seed=Date.now()%100000,reach,movers=[],other=null,flash=0,quiz=false,revealed=false,aim=null;
+
+function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+const zeros=()=>Array.from({length:N},()=>Array(N).fill(0));
+function build(){
+  const r=rng(seed+1);
+  grid=[];for(let i=0;i<N;i++){grid.push([]);for(let j=0;j<N;j++)grid[i].push(i==0||j==0||i==N-1||j==N-1?2:(r()<cfg.den?0:1));}
+  start=[1+Math.floor(r()*(N-2)),1+Math.floor(r()*(N-2))];
+  grid[start[0]][start[1]]=1;
+  const seen=bfs(start,(i,j)=>grid[i][j]==1);
+  reach=0;for(let i=1;i<N-1;i++)for(let j=1;j<N-1;j++){if(grid[i][j]==1&&!seen[i][j])grid[i][j]=0;if(grid[i][j]==1)reach++}
+  reset();
+}
+function bfs(s,ok){const v=zeros();v[s[0]][s[1]]=1;const q=[s];while(q.length){const[a,b]=q.shift();for(const d of Object.values(MOV)){const i=a+d[0],j=b+d[1];if(i>=0&&j>=0&&i<N&&j<N&&!v[i][j]&&ok(i,j)){v[i][j]=1;q.push([i,j])}}}return v}
+function freeCells(){const l=[];for(let i=1;i<N-1;i++)for(let j=1;j<N-1;j++)if(grid[i][j]==1&&Math.max(Math.abs(i-start[0]),Math.abs(j-start[1]))>2)l.push([i,j]);return l}
+function reset(){
+  stop();aim=null;pos=[...start];steps=0;bumps=0;slips=0;path=[];tick=0;
+  const r=rng(seed+7),fc=freeCells(),pick=()=>fc.splice(Math.floor(r()*fc.length),1)[0];
+  movers=[];if(cfg.dyn)for(let k=0;k<5&&fc.length;k++)movers.push(pick());
+  other=cfg.multi&&fc.length?{p:pick(),seen:zeros()}:null;
+  visited=zeros();visited[pos[0]][pos[1]]=1;seenEver=zeros();
+  known=initKnown();
+  sense();draw();ui();$('win').classList.remove('on');
+  clearInterval(world);world=(cfg.dyn||cfg.multi)?setInterval(worldTick,450):null;
+}
+const initKnown=()=>grid.map(r=>r.map(c=>cfg.kb&&c==2?2:-1));
+const cellOf=p=>[Math.round(p[0]),Math.round(p[1])];
+const moverAt=(i,j)=>movers.some(m=>m[0]==i&&m[1]==j);
+const otherAt=(i,j)=>other&&other.p[0]==i&&other.p[1]==j;
+const trueVal=(i,j)=>grid[i][j]==1?(moverAt(i,j)?3:1):grid[i][j];
+function boxCells(p){const l=[];for(let i=Math.floor(p[0]-HALF+.5);i<=Math.floor(p[0]+HALF+.5);i++)for(let j=Math.floor(p[1]-HALF+.5);j<=Math.floor(p[1]+HALF+.5);j++)l.push([i,j]);return l}
+function hit(p){for(const[i,j]of boxCells(p)){if(grid[i][j]==2)return'MURO';if(grid[i][j]==0)return'OBSTÁCULO';if(moverAt(i,j))return'OBSTÁCULO MÓVIL';if(otherAt(i,j))return'OTRO AGENTE'}return null}
+function inView(i,j){if(cfg.obs=='total')return true;const e=cfg.rad+(cfg.cont?.5:0);return Math.abs(i-pos[0])<=e&&Math.abs(j-pos[1])<=e}
+function sense(){
+  if(!cfg.mem)known=initKnown();
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(inView(i,j)){known[i][j]=trueVal(i,j);seenEver[i][j]=1}
+}
+function say(txt,cls){const t=$('toast');t.textContent=txt;t.className='toast on'+(cls?' '+cls:'');clearTimeout(flash);flash=setTimeout(()=>t.classList.remove('on'),750)}
+function doAction(a){
+  steps++;let real=a,slip=false;
+  if(!cfg.det&&Math.random()<.2){real=PERP[a][Math.random()<.5?0:1];slips++;slip=true}
+  const np=[pos[0]+MOV[real][0]*(cfg.cont?STEP:1),pos[1]+MOV[real][1]*(cfg.cont?STEP:1)].map(v=>Math.round(v*100)/100);
+  const why=hit(np),before=cellOf(pos)+'';
+  $('kAct').textContent='"'+a+'"';$('kReal').textContent='"'+real+'"'+(slip?' (resbalón)':'');$('kReal').style.color=slip?'var(--sky)':'';
+  const btn=document.querySelector('[data-a="'+a+'"]');btn.classList.add('hit');setTimeout(()=>btn.classList.remove('hit'),120);
+  if(why){bumps++;aim=null;$('kRes').textContent='False';$('kRes').style.color='var(--red)';
+    say('¡'+why+'! do_action → False');$('screen').classList.remove('shake');void $('screen').offsetWidth;$('screen').classList.add('shake');path.push('✕')}
+  else{pos=np;const c=cellOf(pos);visited[c[0]][c[1]]=1;$('kRes').textContent='True';$('kRes').style.color='var(--grn)';
+    if(slip)say('¡RESBALÓN! '+ARW[a]+' → '+ARW[real],'slip');
+    if(!cfg.cont||c+''!=before)path.push(slip?ARW[real]+'*':ARW[real])}
+  sense();draw();ui();
+}
+function worldTick(){
+  tick++;
+  const pc=boxCells(pos).map(c=>c+'');
+  const open=(i,j)=>grid[i][j]==1&&!moverAt(i,j)&&!otherAt(i,j)&&!pc.includes(i+','+j);
+  if(cfg.dyn&&tick%2==0)movers.forEach(m=>{if(Math.random()<.6){const o=Object.values(MOV).map(d=>[m[0]+d[0],m[1]+d[1]]).filter(([i,j])=>open(i,j));if(o.length){const n=o[Math.floor(Math.random()*o.length)];m[0]=n[0];m[1]=n[1]}}});
+  if(other){const o=Object.values(MOV).map(d=>[other.p[0]+d[0],other.p[1]+d[1]]).filter(([i,j])=>open(i,j));
+    if(o.length){const fresh=o.filter(([i,j])=>!other.seen[i][j]),l=fresh.length&&Math.random()<.8?fresh:o;other.p=l[Math.floor(Math.random()*l.length)];other.seen[other.p[0]][other.p[1]]=1}}
+  sense();draw();ui();
+}
+function coverage(){let c=0;for(let i=1;i<N-1;i++)for(let j=1;j<N-1;j++)if(grid[i][j]==1&&seenEver[i][j])c++;return Math.min(1,c/reach)}
+const CLS=()=>[
+  ['Observabilidad',cfg.obs=='total'?'Accesible (totalmente observable)':'Inaccesible (parcialmente observable)'],
+  ['Determinismo',cfg.det?'Determinista':'No determinista (20 % de resbalones)'],
+  ['Dinamismo',cfg.dyn||cfg.multi?'Dinámico (cambia aunque el agente no actúe)':'Estático'],
+  ['Episodios','Secuencial (cada acción cambia lo que verá después)'],
+  ['Estados y acciones',cfg.cont?'Continuo (posición real, pasos de 0,25)':'Discreto (celdas y 4 acciones)'],
+  ['Agentes',cfg.multi?'Multiagente (compiten por el espacio)':'Monoagente']];
+function ui(){
+  const cov=coverage();
+  $('hSteps').textContent=steps;$('hBumps').textContent=bumps;$('hSlips').textContent=slips;
+  $('hCov').textContent=Math.round(cov*100)+'%';$('covBar').style.width=cov*100+'%';
+  $('kPos').textContent=cfg.cont?'['+pos[0].toFixed(2)+', '+pos[1].toFixed(2)+']':'['+pos[0]+', '+pos[1]+']';
+  const k=2*cfg.rad+1,c=cellOf(pos);$('kDim').textContent=k+'×'+k;
+  const m=$('mat');m.style.gridTemplateColumns='repeat('+k+',26px)';
+  let h='';for(let i=c[0]-cfg.rad;i<=c[0]+cfg.rad;i++)for(let j=c[1]-cfg.rad;j<=c[1]+cfg.rad;j++){
+    let cl,v;
+    if(i==c[0]&&j==c[1]){cl='mx';v='A'}
+    else if(i<0||j<0||i>=N||j>=N){cl='m0';v=0}
+    else if(otherAt(i,j)){cl='mb';v='B'}
+    else{const t=trueVal(i,j);cl=t==1?'m1':'m0';v=t==1?1:0}
+    h+='<span class="'+cl+'">'+v+'</span>'}
+  m.innerHTML=h;
+  $('path').textContent=path.length?path.slice(-90).join(' '):'path = [ ]';
+  $('polNote').textContent=cfg.mem?'AUTO: política con memoria; va hacia la frontera más cercana entre lo conocido y lo desconocido (agente basado en modelo). Si el mundo cambia, su memoria puede quedar desfasada.':'AUTO: política refleja; elige al azar una acción válida según los percepts actuales, sin recordar nada (diapositiva 39).';
+  $('cls').innerHTML=CLS().map(([a,b])=>'<li><span>'+a+'</span><b class="'+(quiz&&!revealed?'hid':'')+'">'+(quiz&&!revealed?'? ? ?':b)+'</b></li>').join('');
+  if(cov>=1&&steps>0&&!$('win').classList.contains('on')){$('winTxt').textContent=steps+' pasos · '+bumps+' choques';$('win').classList.add('on');stop();}
+}
+function draw(){
+  const s=cv.width/N;g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);
+  const env=cfg.view=='env';
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+    const now=inView(i,j),c=env||now?trueVal(i,j):known[i][j],lit=env||now,x=j*s,y=i*s;
+    let f=null;
+    if(c==1)f=lit?'#1f5fa0':'#0d1c2e';
+    else if(c==0)f=lit?'#FF4136':'#6e1424';
+    else if(c==3)f=lit?'#FF851B':'#6b3a12';
+    else if(c==2)f=lit?'#AAAAAA':'#4a4f5a';
+    if(f){g.fillStyle=f;g.fillRect(x+1,y+1,s-2,s-2);
+      if(c==0||c==3){g.fillStyle='#0006';g.fillRect(x+s*.2,y+s*.2,s*.6,s*.6);g.fillStyle=f;g.fillRect(x+s*.3,y+s*.3,s*.4,s*.4)}
+      if(c==3){g.fillStyle='#000a';g.fillRect(x+s*.42,y+s*.1,s*.16,s*.12);g.fillRect(x+s*.42,y+s*.78,s*.16,s*.12)}
+      if(c==2){g.fillStyle='#0004';g.fillRect(x+1,y+s/2-1,s-2,2);g.fillRect(x+s/2-1,y+1,2,s/2)}}
+    else{g.fillStyle='#10131a';g.fillRect(x+s/2-1,y+s/2-1,2,2)}
+    if(visited[i][j]&&c==1){g.fillStyle='#2ECC40';g.fillRect(x+s*.42,y+s*.42,s*.16,s*.16)}
+  }
+  if(other&&(env||inView(other.p[0],other.p[1])))robot(other.p[1]*s,other.p[0]*s,s,'#F012BE','#8a0a6c');
+  if(cfg.obs!='total'&&!env){const r=cfg.rad;g.strokeStyle='#7FDBFF';g.lineWidth=3;g.setLineDash([8,6]);
+    g.strokeRect((pos[1]-r)*s+1.5,(pos[0]-r)*s+1.5,(2*r+1)*s-3,(2*r+1)*s-3);g.setLineDash([])}
+  robot(pos[1]*s,pos[0]*s,s,'#FFDC00','#FF851B');
+}
+function robot(x,y,s,body,trim){const u=s/8;
+  for(const[c,a,b,w,h]of[[body,1,2,6,5],['#000',2,3,1,1],['#000',5,3,1,1],[trim,2,5,4,1],[body,3,0,2,1],[body,3.5,1,1,1],[body,1,7,2,1],[body,5,7,2,1]]){g.fillStyle=c;g.fillRect(x+a*u,y+b*u,w*u,h*u)}}
+function autoAction(){
+  const c=cellOf(pos);
+  if(cfg.cont){
+    const t=aim&&Math.abs(aim[0]-pos[0])+Math.abs(aim[1]-pos[1])<1.01?aim:c,dr=t[0]-pos[0],dc=t[1]-pos[1];
+    if(Math.abs(dr)>.01)return dr>0?'down':'up';if(Math.abs(dc)>.01)return dc>0?'right':'left';
+    const a=pickAction(c);aim=[c[0]+MOV[a][0],c[1]+MOV[a][1]];return a}
+  return pickAction(c);
+}
+function pickAction(c){
+  const val=(i,j)=>inView(i,j)?(otherAt(i,j)?0:trueVal(i,j)):known[i][j];
+  const acts=Object.keys(MOV),valid=acts.filter(a=>val(c[0]+MOV[a][0],c[1]+MOV[a][1])==1);
+  const rnd=l=>l[Math.floor(Math.random()*l.length)];
+  if(!cfg.mem)return rnd(valid.length?valid:acts);
+  const prev={},k=p=>p[0]+','+p[1],q=[c];prev[k(c)]=null;
+  while(q.length){const p=q.shift();
+    if(k(p)!=k(c)&&Object.values(MOV).some(d=>known[p[0]+d[0]]&&known[p[0]+d[0]][p[1]+d[1]]==-1)){let x=p;while(k(prev[k(x)])!=k(c))x=prev[k(x)];return acts.find(a=>c[0]+MOV[a][0]==x[0]&&c[1]+MOV[a][1]==x[1])}
+    for(const d of Object.values(MOV)){const n=[p[0]+d[0],p[1]+d[1]];if(val(n[0],n[1])==1&&!(k(n)in prev)){prev[k(n)]=p;q.push(n)}}}
+  return rnd(valid.length?valid:acts);
+}
+function stop(){clearInterval(timer);timer=null;$('bAuto').textContent='▶ AUTO';$('bAuto').classList.add('go');}
+$('bAuto').onclick=()=>{if(timer)return stop();$('win').classList.remove('on');timer=setInterval(()=>doAction(autoAction()),cfg.cont?45:cfg.mem?140:90);$('bAuto').textContent='■ PARAR';$('bAuto').classList.remove('go')};
+$('bStep').onclick=()=>doAction(autoAction());
+$('bReset').onclick=reset;
+$('bNew').onclick=()=>{seed=(seed*48271+7)%100000;build()};
+document.querySelectorAll('.dpad button').forEach(b=>b.onclick=()=>{stop();doAction(b.dataset.a)});
+const SEG={sRad:['rad',1],sMem:['mem',1],sKB:['kb',1],sView:['view',0],sDen:['den',1],sObs:['obs',0],sDet:['det',1],sDyn:['dyn',1],sCont:['cont',1],sMulti:['multi',1]};
+const AFTER={rad:redo,mem:redo,obs:redo,view:draw,kb:reset,den:build,det:()=>ui(),dyn:reset,cont:reset,multi:reset};
+function redo(){sense();draw();ui()}
+function mark(id,v){$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v==String(v)))}
+for(const id in SEG){const[key,num]=SEG[id];$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  cfg[key]=num?+b.dataset.v:b.dataset.v;mark(id,b.dataset.v);revealed=false;AFTER[key]();ui()})}
+const PRE={lab:{obs:'partial',det:1,dyn:0,cont:0,multi:0},puzzle:{obs:'total',det:1,dyn:0,cont:0,multi:0},real:{obs:'partial',det:0,dyn:1,cont:1,multi:1}};
+document.querySelector('.presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[b.dataset.p];
+  Object.assign(cfg,p);for(const id in SEG){const key=SEG[id][0];if(key in p)mark(id,{obs:p.obs}[key]??p[key])}revealed=false;reset()});
+$('bQuiz').onclick=()=>{quiz=!quiz;revealed=false;$('bQuiz').classList.toggle('on',quiz);$('bReveal').hidden=!quiz;ui()};
+$('bReveal').onclick=()=>{revealed=true;ui()};
+const KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
+addEventListener('keydown',e=>{const a=KEY[e.key]||KEY[(e.key||'').toLowerCase()];
+  if(a){e.preventDefault();stop();doAction(a)}
+  else if(e.key==' '){e.preventDefault();doAction(autoAction())}
+  else if(e.key=='r'||e.key=='R')reset();
+  else if(e.key=='n'||e.key=='N')$('bNew').click();});
+build();
+}
+</script>
+</body>
+</html>

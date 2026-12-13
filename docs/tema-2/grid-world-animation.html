@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid World con visión parcial</title>
+<meta name="claude:search" content="Videojuego de grid world en el que se mueve un robot con una cruceta de mando y solo ve las celdas a su alrededor. Los obstáculos aparecen solo cuando entran en el radio de percepción y un muro rodea el escenario. Muestra los percepts como matriz de 1 y 0, la posición, la cobertura explorada y permite un agente automático. Estilo pixel art inspirado en juegos tipo ARC-AGI-3.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07090d;--case:#14171f;--case2:#1d2230;--ink:#e9edf5;--mute:#8b93a7;--blue:#0074D9;--sky:#7FDBFF;--yel:#FFDC00;--red:#FF4136;--grn:#2ECC40;--org:#FF851B;--mar:#870C25;--gray:#AAAAAA}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Pixelify Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.px{font-family:"Press Start 2P",monospace;font-weight:400}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:22px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(15px,2.6vw,22px);margin:0;line-height:1.4}
+header h1 b{color:var(--yel);font-weight:400}
+header p{margin:0;color:var(--mute);font-size:15px}
+</style>
+<header>
+  <h1>GRID WORLD <b>·</b> visión parcial</h1>
+  <p>IR2119 · Agentes inteligentes · entorno de las diapositivas 36–42</p>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:8px 16px 28px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.case{background:var(--case);border:3px solid #000;box-shadow:0 0 0 3px var(--case2),0 18px 40px #000a;border-radius:18px;padding:16px}
+.screen{position:relative;background:#000;border:4px solid #000;border-radius:8px;box-shadow:inset 0 0 0 2px #2a3142;aspect-ratio:1;overflow:hidden}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.hud{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;margin-bottom:10px;font-size:10px;line-height:1.8}
+.hud span b{color:var(--yel);font-weight:400}
+.bar{height:10px;background:#000;border:2px solid #2a3142;margin-top:10px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--grn);width:0;transition:width .2s}
+.toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--red);color:#000;font:10px "Press Start 2P",monospace;padding:8px 10px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.shake{animation:sh .22s}
+@keyframes sh{25%{transform:translate(-5px,0)}50%{transform:translate(5px,0)}75%{transform:translate(-3px,0)}}
+.win{position:absolute;inset:0;display:none;place-items:center;text-align:center;background:#000c;font:12px/2 "Press Start 2P",monospace;color:var(--grn)}
+.win.on{display:grid}
+</style>
+<main>
+<section class="case" aria-label="Pantalla del juego">
+  <div class="hud px">
+    <span>PASOS <b id="hSteps">0</b></span>
+    <span>CHOQUES <b id="hBumps">0</b></span>
+    <span>POS <b id="hPos">(0,0)</b></span>
+    <span>M <b id="hCov">0%</b></span>
+  </div>
+  <div class="screen" id="screen">
+    <canvas id="cv" width="640" height="640" aria-label="Grid world"></canvas>
+    <div class="toast" id="toast">¡MURO! do_action → False</div>
+    <div class="win" id="win"><div>EXPLORACIÓN<br>COMPLETA<br><span style="color:var(--yel)" id="winTxt"></span></div></div>
+  </div>
+  <div class="bar" title="Cobertura explorada"><i id="covBar"></i></div>
+</section>
+
+<style>
+.side{display:grid;gap:18px;align-content:start}
+.pad{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center}
+.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
+.dpad button{background:#2a3142;border:3px solid #000;border-radius:10px;font-size:22px;box-shadow:0 4px 0 #000;transition:transform .05s}
+.dpad button:active,.dpad button.hit{transform:translateY(3px);box-shadow:0 1px 0 #000;background:var(--blue)}
+.dpad .c{background:#1d2230;box-shadow:none;border-radius:50%}
+.btns{display:grid;gap:10px}
+.btns button{min-height:44px;background:#2a3142;border:3px solid #000;border-radius:22px;padding:6px 14px;font:9px/1.4 "Press Start 2P",monospace;box-shadow:0 4px 0 #000;text-align:center}
+.btns button.on{background:var(--yel);color:#000}
+.btns button.go{background:var(--grn);color:#000}
+.keys{font-size:14px;color:var(--mute);margin:10px 0 0}
+</style>
+<div class="side">
+  <section class="case" aria-label="Mando">
+    <div class="pad">
+      <div class="dpad" role="group" aria-label="Acciones">
+        <span></span><button data-a="up" aria-label="up">▲</button><span></span>
+        <button data-a="left" aria-label="left">◀</button><span class="c"></span><button data-a="right" aria-label="right">▶</button>
+        <span></span><button data-a="down" aria-label="down">▼</button><span></span>
+      </div>
+      <div class="btns">
+        <button id="bAuto" class="go">▶ AUTO</button>
+        <button id="bStep">PASO AGENTE</button>
+        <button id="bReset">REINICIAR</button>
+        <button id="bNew">NUEVO MAPA</button>
+      </div>
+    </div>
+    <p class="keys">Flechas o WASD mueven al robot · Espacio: un paso del agente automático · R reinicia · N mapa nuevo.</p>
+  </section>
+
+<style>
+.cfg{display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.row label{font-size:15px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{min-height:40px;min-width:44px;padding:4px 10px;background:#000;border:2px solid #2a3142;border-radius:6px;font-size:15px}
+.seg button.on{background:var(--sky);color:#000;border-color:var(--sky)}
+.note{font-size:14px;color:var(--mute);margin:0}
+</style>
+  <section class="case cfg" aria-label="Configuración">
+    <h2 style="font-size:11px;margin:0">AGENTE Y ENTORNO</h2>
+    <div class="row"><label>Radio de percepción</label><div class="seg" id="sRad"><button data-v="1" class="on">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+    <div class="row"><label>Memoria del agente</label><div class="seg" id="sMem"><button data-v="0">Reflejo</button><button data-v="1" class="on">Con modelo</button></div></div>
+    <div class="row"><label>KB inicial</label><div class="seg" id="sKB"><button data-v="0">Nada</button><button data-v="1" class="on">Muro exterior</button></div></div>
+    <div class="row"><label>Ver como</label><div class="seg" id="sView"><button data-v="agent" class="on">Agente</button><button data-v="env">Entorno</button></div></div>
+    <div class="row"><label>Densidad de obstáculos</label><div class="seg" id="sDen"><button data-v=".12">Baja</button><button data-v=".2" class="on">Media</button><button data-v=".3">Alta</button></div></div>
+    <p class="note" id="polNote"></p>
+  </section>
+
+<style>
+.sens{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
+.mat{display:grid;gap:3px;font:11px "Press Start 2P",monospace}
+.mat span{width:26px;height:26px;display:grid;place-items:center;border-radius:3px}
+.m1{background:#12355b;color:var(--sky)}.m0{background:var(--mar);color:#ffb3c0}.mx{background:var(--yel);color:#000}
+.kv{font-size:15px;display:grid;gap:4px}
+.kv b{font-weight:600;color:var(--yel)}
+.path{font:16px/1.6 "Pixelify Sans",sans-serif;color:var(--sky);word-break:break-all;max-height:4.8em;overflow:hidden;margin:8px 0 0}
+pre{margin:0;font:13px/1.5 ui-monospace,Menlo,monospace;color:var(--mute);white-space:pre-wrap}
+</style>
+  <section class="case" aria-label="Percepciones">
+    <h2 style="font-size:11px;margin:0 0 12px">PERCEPTS · get_percepts()</h2>
+    <div class="sens">
+      <div class="mat" id="mat"></div>
+      <div class="kv">
+        <div>"vision": matriz <b id="kDim">3×3</b> (1 libre, 0 bloqueada)</div>
+        <div>"position": <b id="kPos">[0, 0]</b></div>
+        <div>última acción: <b id="kAct">—</b></div>
+        <div>do_action → <b id="kRes">—</b></div>
+      </div>
+    </div>
+    <div class="path" id="path" aria-label="Camino recorrido"></div>
+  </section>
+</div>
+</main>
+
+<style>
+.legend{max-width:1240px;margin:0 auto;padding:0 16px 34px;display:flex;flex-wrap:wrap;gap:10px 22px;font-size:15px;color:var(--mute)}
+.legend i{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:7px;border:1px solid #000}
+</style>
+<div class="legend">
+  <span><i style="background:var(--yel)"></i>robot (agente)</span>
+  <span><i style="background:#1f5fa0"></i>celda libre percibida ahora</span>
+  <span><i style="background:#0d1c2e"></i>celda libre recordada</span>
+  <span><i style="background:var(--red)"></i>obstáculo percibido</span>
+  <span><i style="background:var(--gray)"></i>muro exterior</span>
+  <span><i style="background:#000;border-color:#333"></i>desconocido</span>
+  <span><i style="background:var(--grn)"></i>celdas visitadas</span>
+</div>
+
+<script>
+{
+const N=16, cv=document.getElementById('cv'), g=cv.getContext('2d'), $=id=>document.getElementById(id);
+const MOV={up:[-1,0],down:[1,0],left:[0,-1],right:[0,1]}, ARW={up:'↑',down:'↓',left:'←',right:'→'};
+let cfg={rad:1,mem:1,kb:1,view:'agent',den:.2};
+let grid,start,pos,known,visited,path,steps,bumps,timer=null,seed=Date.now()%100000,reach,flash=0;
+
+function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+function build(){
+  const r=rng(seed+1);
+  grid=[];for(let i=0;i<N;i++){grid.push([]);for(let j=0;j<N;j++)grid[i].push(i==0||j==0||i==N-1||j==N-1?2:(r()<cfg.den?0:1));}
+  start=[1+Math.floor(r()*(N-2)),1+Math.floor(r()*(N-2))];
+  grid[start[0]][start[1]]=1;
+  // celdas libres inalcanzables -> obstáculo
+  const seen=bfs(start,(i,j)=>grid[i][j]==1);
+  reach=0;for(let i=1;i<N-1;i++)for(let j=1;j<N-1;j++){if(grid[i][j]==1&&!seen[i][j])grid[i][j]=0;if(grid[i][j]==1)reach++}
+  reset();
+}
+function bfs(s,ok){const v=grid.map(r=>r.map(()=>0));v[s[0]][s[1]]=1;const q=[s];while(q.length){const[a,b]=q.shift();for(const d of Object.values(MOV)){const i=a+d[0],j=b+d[1];if(i>=0&&j>=0&&i<N&&j<N&&!v[i][j]&&ok(i,j)){v[i][j]=1;q.push([i,j])}}}return v}
+function reset(){
+  stop();pos=[...start];steps=0;bumps=0;path=[];
+  visited=grid.map(r=>r.map(()=>0));visited[pos[0]][pos[1]]=1;
+  known=grid.map((r,i)=>r.map((c,j)=>cfg.kb&&c==2?2:-1));
+  sense();draw();ui();$('win').classList.remove('on');
+}
+function inView(i,j){return Math.abs(i-pos[0])<=cfg.rad&&Math.abs(j-pos[1])<=cfg.rad}
+function sense(){
+  if(!cfg.mem)known=grid.map((r,i)=>r.map((c,j)=>cfg.kb&&c==2?2:-1));
+  for(let i=pos[0]-cfg.rad;i<=pos[0]+cfg.rad;i++)for(let j=pos[1]-cfg.rad;j<=pos[1]+cfg.rad;j++)if(i>=0&&j>=0&&i<N&&j<N)known[i][j]=grid[i][j];
+}
+function doAction(a){
+  const[di,dj]=MOV[a],i=pos[0]+di,j=pos[1]+dj;
+  $('kAct').textContent='"'+a+'"';
+  const btn=document.querySelector('[data-a="'+a+'"]');btn.classList.add('hit');setTimeout(()=>btn.classList.remove('hit'),120);
+  steps++;
+  if(grid[i][j]!=1){bumps++;$('kRes').textContent='False';$('kRes').style.color='var(--red)';
+    $('toast').textContent=grid[i][j]==2?'¡MURO! do_action → False':'¡OBSTÁCULO! do_action → False';
+    $('toast').classList.add('on');$('screen').classList.remove('shake');void $('screen').offsetWidth;$('screen').classList.add('shake');
+    clearTimeout(flash);flash=setTimeout(()=>$('toast').classList.remove('on'),700);
+    known[i][j]=grid[i][j];path.push('✕');}
+  else{pos=[i,j];visited[i][j]=1;$('kRes').textContent='True';$('kRes').style.color='var(--grn)';path.push(ARW[a]);}
+  sense();draw();ui();
+}
+function coverage(){let c=0;for(let i=1;i<N-1;i++)for(let j=1;j<N-1;j++)if(grid[i][j]==1&&(visited[i][j]||seenEver[i][j]))c++;return c/reach}
+let seenEver=[];
+function ui(){
+  if(!seenEver.length||steps==0)seenEver=grid.map(r=>r.map(()=>0));
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(inView(i,j))seenEver[i][j]=1;
+  const cov=coverage();
+  $('hSteps').textContent=steps;$('hBumps').textContent=bumps;$('hPos').textContent='('+pos[0]+','+pos[1]+')';
+  $('hCov').textContent=Math.round(cov*100)+'%';$('covBar').style.width=cov*100+'%';
+  $('kPos').textContent='['+pos[0]+', '+pos[1]+']';
+  const k=2*cfg.rad+1;$('kDim').textContent=k+'×'+k;
+  const m=$('mat');m.style.gridTemplateColumns='repeat('+k+',26px)';
+  let h='';for(let i=pos[0]-cfg.rad;i<=pos[0]+cfg.rad;i++)for(let j=pos[1]-cfg.rad;j<=pos[1]+cfg.rad;j++){
+    const me=i==pos[0]&&j==pos[1],v=(i<0||j<0||i>=N||j>=N)?0:(grid[i][j]==1?1:0);
+    h+='<span class="'+(me?'mx':'m'+v)+'">'+(me?'A':v)+'</span>'}
+  m.innerHTML=h;
+  $('path').textContent=path.length?path.slice(-90).join(' '):'path = [ ]';
+  $('polNote').textContent=cfg.mem?'AUTO usa una política con memoria: va hacia la frontera más cercana entre lo conocido y lo desconocido (agente basado en modelo).':'AUTO usa una política refleja: elige al azar una acción válida según los percepts actuales, sin recordar nada (diapositiva 39).';
+  if(cov>=1&&steps>0){$('winTxt').textContent=steps+' pasos · '+bumps+' choques';$('win').classList.add('on');stop();}
+}
+const COL={floorNow:'#1f5fa0',floorMem:'#0d1c2e',obsNow:'#FF4136',obsMem:'#6e1424',wallNow:'#AAAAAA',wallMem:'#4a4f5a'};
+function draw(){
+  const s=cv.width/N;g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+    const env=cfg.view=='env',now=inView(i,j),c=env?grid[i][j]:known[i][j],x=j*s,y=i*s;
+    let f=null;
+    if(c==1)f=now?COL.floorNow:(env?'#163a5f':COL.floorMem);
+    else if(c==0)f=now||env?COL.obsNow:COL.obsMem;
+    else if(c==2)f=now||env?COL.wallNow:COL.wallMem;
+    if(f){g.fillStyle=f;g.fillRect(x+1,y+1,s-2,s-2);
+      if(c==0){g.fillStyle='#0006';g.fillRect(x+s*.2,y+s*.2,s*.6,s*.6);g.fillStyle=f;g.fillRect(x+s*.3,y+s*.3,s*.4,s*.4)}
+      if(c==2){g.fillStyle='#0004';g.fillRect(x+1,y+s/2-1,s-2,2);g.fillRect(x+s/2-1,y+1,2,s/2)}}
+    else{g.fillStyle='#10131a';g.fillRect(x+s/2-1,y+s/2-1,2,2)}
+    if(visited[i][j]&&c==1&&!(i==pos[0]&&j==pos[1])){g.fillStyle='#2ECC40';g.fillRect(x+s*.42,y+s*.42,s*.16,s*.16)}
+  }
+  // radio de percepción
+  const r=cfg.rad;g.strokeStyle='#7FDBFF';g.lineWidth=3;g.setLineDash([8,6]);
+  g.strokeRect((pos[1]-r)*s+1.5,(pos[0]-r)*s+1.5,(2*r+1)*s-3,(2*r+1)*s-3);g.setLineDash([]);
+  // robot
+  const x=pos[1]*s,y=pos[0]*s,u=s/8;
+  const P=[['#FFDC00',1,2,6,5],['#000',2,3,1,1],['#000',5,3,1,1],['#FF851B',2,5,4,1],['#FFDC00',3,0,2,1],['#FFDC00',3.5,1,1,1],['#FFDC00',1,7,2,1],['#FFDC00',5,7,2,1]];
+  for(const[c,a,b,w,h]of P){g.fillStyle=c;g.fillRect(x+a*u,y+b*u,w*u,h*u)}
+}
+// política automática
+function autoAction(){
+  const valid=Object.keys(MOV).filter(a=>{const i=pos[0]+MOV[a][0],j=pos[1]+MOV[a][1];return grid[i][j]==1});
+  if(!cfg.mem)return valid[Math.floor(Math.random()*valid.length)];
+  // BFS sobre lo conocido hasta una celda con vecino desconocido
+  const prev={},k=p=>p[0]+','+p[1],q=[pos];prev[k(pos)]=null;
+  while(q.length){const p=q.shift();
+    const front=Object.values(MOV).some(d=>{const i=p[0]+d[0],j=p[1]+d[1];return known[i]&&known[i][j]==-1})||(seenEver.length&&!seenEver[p[0]][p[1]]);
+    if(front&&(p[0]!=pos[0]||p[1]!=pos[1])){let c=p;while(prev[k(c)]&&k(prev[k(c)])!=k(pos))c=prev[k(c)];return Object.keys(MOV).find(a=>pos[0]+MOV[a][0]==c[0]&&pos[1]+MOV[a][1]==c[1])}
+    for(const d of Object.values(MOV)){const n=[p[0]+d[0],p[1]+d[1]];if(known[n[0]]&&known[n[0]][n[1]]==1&&!(k(n)in prev)){prev[k(n)]=p;q.push(n)}}}
+  return valid[Math.floor(Math.random()*valid.length)];
+}
+function stop(){clearInterval(timer);timer=null;$('bAuto').textContent='▶ AUTO';$('bAuto').classList.add('go');}
+$('bAuto').onclick=()=>{if(timer)return stop();$('win').classList.remove('on');timer=setInterval(()=>doAction(autoAction()),cfg.mem?140:90);$('bAuto').textContent='■ PARAR';$('bAuto').classList.remove('go')};
+$('bStep').onclick=()=>doAction(autoAction());
+$('bReset').onclick=reset;
+$('bNew').onclick=()=>{seed=(seed*48271+7)%100000;build()};
+document.querySelectorAll('.dpad button').forEach(b=>b.onclick=()=>{stop();doAction(b.dataset.a)});
+function seg(id,key,num,after){const el=$(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x==b));cfg[key]=num?+b.dataset.v:b.dataset.v;after()})}
+seg('sRad','rad',1,()=>{sense();draw();ui()});
+seg('sMem','mem',1,()=>{sense();draw();ui()});
+seg('sKB','kb',1,reset);
+seg('sView','view',0,draw);
+seg('sDen','den',1,build);
+const KEY={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
+addEventListener('keydown',e=>{const a=KEY[e.key]||KEY[e.key.toLowerCase?.()];
+  if(a){e.preventDefault();stop();doAction(a)}
+  else if(e.key==' '){e.preventDefault();doAction(autoAction())}
+  else if(e.key=='r'||e.key=='R')reset();
+  else if(e.key=='n'||e.key=='N')$('bNew').click();});
+build();
+}
+</script>
+</body>
+</html>
