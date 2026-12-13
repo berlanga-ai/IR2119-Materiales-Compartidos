@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Construye el grafo: estados y acciones</title>
+<meta name="claude:search" content="Juego interactivo para aprender a pasar de la especificación de un entorno grid a su grafo de estados y acciones. En cuatro niveles (pasillo, luces, caja y batería) el jugador crea los estados combinando variables, une los nodos con las acciones correctas, marca el estado inicial y los objetivos, y descubre qué estados son alcanzables. Nodos dibujados como mini mundos de píxeles sobre un lienzo arrastrable.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0f1218);--card:light-dark(#ffffff,#181c25);--ink:light-dark(#141821,#e9ecf3);--soft:light-dark(#5b6272,#a3aaba);--line:light-dark(#d9dde7,#2b3140);--edge:light-dark(#6d7384,#8a91a4);--fr:#2f6fe0;--fr-bg:light-dark(#e3ecfd,#1a2a4a);--start:#e0402f;--goal:#25a546;--cur:#f2a51a;--bot:#8c7cf0;--wood:light-dark(#c79a5b,#c9a06a);--lamp:#5fd3a0;--off:light-dark(#c9cdd6,#3a4050);--tile:light-dark(#eef0f5,#232835);--bad:light-dark(#c62f20,#ff7a6b);--good:light-dark(#1d8a3a,#5fd37e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Lexend,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--fr);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:22px 16px 10px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(28px,4vw,40px)}
+header p{margin:4px 0 0;color:var(--soft)}
+.score{display:flex;gap:18px;font-family:Lexend,sans-serif}
+.score b{display:block;font-size:30px;line-height:1}
+.score span{font-size:13px;color:var(--soft)}
+.levels{max-width:1240px;margin:0 auto;padding:0 16px 12px;display:flex;flex-wrap:wrap;gap:8px}
+.lv{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;min-height:44px}
+.lv[aria-pressed=true]{background:var(--fr);border-color:var(--fr);color:#fff}
+.lv .ok{color:var(--good);font-weight:700}
+.lv[aria-pressed=true] .ok{color:#fff}
+</style>
+<header>
+  <div>
+    <h1>Construye el grafo</h1>
+    <p>De la especificación del entorno al grafo de estados y acciones.</p>
+  </div>
+  <div class="score"><div><b id="pts">0</b><span>puntos</span></div><div><b id="errs">0</b><span>fallos</span></div></div>
+</header>
+<nav class="levels" id="levels" aria-label="Niveles"></nav>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:0 16px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:start}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.spec h2{font-size:22px}
+.spec .intro{margin:8px 0 12px}
+.spec dl{margin:0;display:grid;gap:10px}
+.spec dt{font-weight:700;font-size:14px;color:var(--soft)}
+.spec dd{margin:2px 0 0}
+.spec ul{margin:4px 0 0;padding-left:20px}
+.spec code{font-family:Lexend,sans-serif;font-size:15px;background:var(--tile);padding:1px 6px;border-radius:6px}
+.phases{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.ph{font-size:14px;padding:4px 10px;border-radius:999px;background:var(--tile);color:var(--soft)}
+.ph.on{background:var(--fr);color:#fff}
+.ph.done{background:color-mix(in srgb,var(--goal) 22%,var(--card));color:var(--ink)}
+.task{border-left:6px solid var(--fr)}
+.task h3{font-size:19px;margin-bottom:6px}
+.task p{margin:0}
+#fb{margin-top:10px;font-weight:700;min-height:1.5em}
+#fb.good{color:var(--good)} #fb.bad{color:var(--bad)}
+.vars{display:grid;gap:10px;margin-top:12px}
+.var span{font-size:14px;color:var(--soft);display:block;margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;overflow:hidden;width:max-content;max-width:100%}
+.seg button{border:0;background:transparent;padding:8px 14px;min-height:44px;font-family:Lexend,sans-serif}
+.seg button[aria-pressed=true]{background:var(--fr);color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;background:var(--fr);color:#fff;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:400}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pred{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.pred input{width:90px;font-size:16px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.palette{display:grid;gap:8px;margin-top:12px}
+.pa{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;text-align:start;min-height:44px}
+.pa b{font-family:Lexend,sans-serif}
+.pa small{display:block;color:var(--soft);font-size:14px}
+.pa[aria-pressed=true]{border-color:var(--cur);background:color-mix(in srgb,var(--cur) 16%,var(--card))}
+.side{display:flex;flex-direction:column;gap:16px}
+</style>
+<main>
+  <div class="side">
+    <section class="card spec" id="spec" aria-label="Especificación del entorno"></section>
+    <section class="card task" aria-live="polite">
+      <div class="phases" id="phases"></div>
+      <h3 id="tt"></h3>
+      <p id="td"></p>
+      <div id="tools"></div>
+      <p id="fb"></p>
+      <div class="acts">
+        <button class="btn" id="next" hidden></button>
+        <button class="btn ghost" id="hint">Pista (−2)</button>
+        <button class="btn ghost" id="auto">Hazlo por mí</button>
+        <button class="btn ghost" id="again">Reiniciar nivel</button>
+      </div>
+    </section>
+  </div>
+
+<style>
+.canvas{padding:8px;position:sticky;top:12px}
+.chead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:6px 8px 4px}
+.chead h3{font-size:17px}
+.counts{display:flex;gap:14px;font-size:15px;color:var(--soft)}
+.counts b{color:var(--ink);font-family:Lexend,sans-serif}
+svg#cv{width:100%;height:auto;display:block;touch-action:none;background:radial-gradient(var(--line) 1.2px,transparent 1.6px) 0 0/24px 24px;border-radius:12px}
+.nd{cursor:grab}
+.nd .card-r{fill:var(--card);stroke:var(--line);stroke-width:2}
+.nd.src .card-r{stroke:var(--cur);stroke-width:5}
+.nd.init .card-r{stroke:var(--start);stroke-width:5}
+.nd.goal .card-r{fill:color-mix(in srgb,var(--goal) 14%,var(--card))}
+.nd.goal.init .card-r{stroke:var(--start)}
+.nd.goalmark .card-r{stroke:var(--goal);stroke-width:5}
+.nd.unr{opacity:.45}
+.nd.unr .card-r{stroke-dasharray:8 6}
+.nd text{font:600 15px Lexend,sans-serif;fill:var(--ink);pointer-events:none}
+.nd .tagt{font:700 13px "Atkinson Hyperlegible",sans-serif}
+.ed path{fill:none;stroke:var(--edge);stroke-width:2.4}
+.ed text{font:600 13px Lexend,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
+.ed.flash path{stroke:var(--cur);stroke-width:4}
+.empty{fill:var(--soft);font:16px "Atkinson Hyperlegible",sans-serif}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--soft);padding:6px 8px 2px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+</style>
+  <section class="card canvas" aria-label="Lienzo del grafo">
+    <div class="chead"><h3>Tu grafo</h3><div class="counts"><span>estados <b id="cn">0/0</b></span><span>aristas <b id="ce">0/0</b></span></div></div>
+    <svg id="cv" viewBox="0 0 900 620" role="img" aria-label="Grafo construido por el estudiante"></svg>
+    <div class="legend">
+      <span><i style="border:3px solid var(--cur)"></i>origen seleccionado</span>
+      <span><i style="border:3px solid var(--start)"></i>inicial</span>
+      <span><i style="border:3px solid var(--goal)"></i>objetivo</span>
+      <span><i style="border:2px dashed var(--edge);opacity:.6"></i>inalcanzable</span>
+      <span>Arrastra los nodos para ordenarlos.</span>
+    </div>
+  </section>
+</main>
+
+<style>
+.foot{max-width:1240px;margin:0 auto;padding:0 16px 40px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-top:10px}
+.sum div{background:var(--tile);border-radius:12px;padding:12px}
+.sum b{display:block;font:600 30px Lexend,sans-serif;line-height:1.1}
+.sum span{font-size:14px;color:var(--soft)}
+.foot p{margin:10px 0 0;color:var(--soft)}
+</style>
+<section class="foot" id="foot" hidden>
+  <div class="card">
+    <h3>Resumen del nivel</h3>
+    <div class="sum" id="sum"></div>
+    <p id="moral"></p>
+  </div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const OO=v=>v?'ON':'OFF';
+// ---- Niveles (todos en el mundo grid de la asignatura) ----
+const LEVELS=[
+ {id:'pasillo',name:'1 · Pasillo',title:'Pasillo de 3 casillas',cells:3,
+  intro:'Un robot se mueve por un pasillo de tres casillas: 0, 1 y 2.',
+  vars:[{k:'r',n:'robot',vals:[0,1,2],l:v=>'casilla '+v}],
+  tuple:'(robot)',
+  acts:[{id:'izq',n:'izquierda',c:1,pre:'robot > 0',eff:'robot − 1',f:s=>s.r>0?{r:s.r-1}:null,why:s=>'el robot ya está en la casilla 0'},
+        {id:'der',n:'derecha',c:1,pre:'robot < 2',eff:'robot + 1',f:s=>s.r<2?{r:s.r+1}:null,why:s=>'el robot ya está en la casilla 2'}],
+  init:s=>s.r===0,initT:'el robot en la casilla 0',goal:s=>s.r===2,goalT:'el robot en la casilla 2',
+  count:'3 posiciones = 3 estados',
+  moral:'Cada acción es una arista dirigida. Moverse a izquierda y derecha da dos aristas de sentido contrario entre casillas vecinas.'},
+ {id:'luces',name:'2 · Dos luces',title:'Dos casillas con luz',cells:2,lamps:true,
+  intro:'Dos casillas, cada una con una luz en el techo. El robot solo puede encender la luz de la casilla en la que está, y no puede apagarla.',
+  vars:[{k:'r',n:'robot',vals:[0,1],l:v=>'casilla '+v},{k:'a',n:'luz0',vals:[0,1],l:OO},{k:'b',n:'luz1',vals:[0,1],l:OO}],
+  tuple:'(robot, luz0, luz1)',
+  acts:[{id:'izq',n:'izquierda',c:1,pre:'robot = 1',eff:'robot = 0',f:s=>s.r===1?{...s,r:0}:null,why:s=>'el robot ya está en la casilla 0'},
+        {id:'der',n:'derecha',c:1,pre:'robot = 0',eff:'robot = 1',f:s=>s.r===0?{...s,r:1}:null,why:s=>'el robot ya está en la casilla 1'},
+        {id:'enc',n:'encender',c:1,pre:'la luz de su casilla está OFF',eff:'esa luz pasa a ON',f:s=>{const k=s.r?'b':'a';return s[k]?null:{...s,[k]:1}},why:s=>'la luz de su casilla ya está encendida: el estado no cambia, así que no hay arista'}],
+  init:s=>s.r===0&&!s.a&&!s.b,initT:'el robot en la casilla 0 con las dos luces apagadas',goal:s=>s.a&&s.b,goalT:'las dos luces encendidas, esté donde esté el robot',
+  count:'2 posiciones × 2 × 2 = 8 estados',
+  moral:'El objetivo no es un nodo sino un conjunto: "las dos luces encendidas" se cumple en dos estados. Y una acción que no cambia el estado no genera arista.'},
+ {id:'caja',name:'3 · Caja',title:'Pasillo con una caja',cells:3,crate:true,
+  intro:'Un robot y una caja en un pasillo de tres casillas. No pueden compartir casilla. Si el robot se mueve hacia la caja, la empuja, siempre que haya sitio detrás.',
+  vars:[{k:'r',n:'robot',vals:[0,1,2],l:v=>'casilla '+v},{k:'c',n:'caja',vals:[0,1,2],l:v=>'casilla '+v}],
+  tuple:'(robot, caja)',
+  valid:s=>s.r===s.c?'el robot y la caja no pueden estar en la misma casilla':'',
+  acts:[{id:'izq',n:'izquierda',c:1,pre:'hay sitio a la izquierda (empujando la caja si está ahí)',eff:'robot − 1 (y caja − 1 si la empuja)',f:s=>mv(s,-1),why:s=>s.r===0?'el robot está en la casilla 0':'la caja está contra la pared y no se puede empujar'},
+        {id:'der',n:'derecha',c:1,pre:'hay sitio a la derecha (empujando la caja si está ahí)',eff:'robot + 1 (y caja + 1 si la empuja)',f:s=>mv(s,1),why:s=>s.r===2?'el robot está en la casilla 2':'la caja está contra la pared y no se puede empujar'}],
+  init:s=>s.r===0&&s.c===1,initT:'el robot en la casilla 0 y la caja en la 1',goal:s=>s.c===2,goalT:'la caja en la casilla 2',
+  count:'3 × 3 = 9 combinaciones, menos 3 en las que comparten casilla: 6 estados válidos',
+  moral:'Las restricciones eliminan estados, y empujar no se puede deshacer porque el robot no tira de la caja. Por eso hay estados válidos a los que nunca se llega desde el inicial.'},
+ {id:'bateria',name:'4 · Batería',title:'Pasillo con batería y cargador',cells:3,charger:true,battery:true,
+  intro:'Pasillo de tres casillas con un cargador en la casilla 0. Cada movimiento gasta 1 de batería y sin batería el robot no se mueve. Cargar deja la batería al máximo.',
+  vars:[{k:'r',n:'robot',vals:[0,1,2],l:v=>'casilla '+v},{k:'e',n:'batería',vals:[0,1,2],l:v=>String(v)}],
+  tuple:'(robot, batería)',
+  acts:[{id:'izq',n:'izquierda',c:1,pre:'robot > 0 y batería > 0',eff:'robot − 1, batería − 1',f:s=>s.r>0&&s.e>0?{r:s.r-1,e:s.e-1}:null,why:s=>s.r===0?'el robot está en la casilla 0':'no queda batería'},
+        {id:'der',n:'derecha',c:1,pre:'robot < 2 y batería > 0',eff:'robot + 1, batería − 1',f:s=>s.r<2&&s.e>0?{r:s.r+1,e:s.e-1}:null,why:s=>s.r===2?'el robot está en la casilla 2':'no queda batería'},
+        {id:'car',n:'cargar',c:2,pre:'robot en el cargador (0) y batería < 2',eff:'batería = 2',f:s=>s.r===0&&s.e<2?{r:0,e:2}:null,why:s=>s.r!==0?'solo se carga en la casilla 0':'la batería ya está llena: el estado no cambia'}],
+  init:s=>s.r===0&&s.e===2,initT:'el robot en el cargador con la batería llena (2)',goal:s=>s.r===2,goalT:'el robot en la casilla 2, con cualquier batería',
+  count:'3 posiciones × 3 niveles de batería = 9 estados',
+  moral:'Las acciones también tienen coste distinto (cargar cuesta 2). Muchos estados válidos no son alcanzables, y hay callejones sin salida: llegar a la casilla 2 sin batería deja al robot atrapado.'}
+];
+function mv(s,d){const r=s.r+d;if(r<0||r>2)return null;if(r!==s.c)return{r,c:s.c};const c=s.c+d;if(c<0||c>2)return null;return{r,c}}
+
+let L,G,lvIdx=0,saved={};
+try{saved=JSON.parse(localStorage.getItem('grafo-progress')||'{}')}catch(e){}
+const key=s=>L.vars.map(v=>s[v.k]).join(',');
+const lab=s=>'('+L.vars.map(v=>v.k==='r'||v.k==='c'?s[v.k]:v.l(s[v.k])).join(', ')+')';
+const validWhy=s=>L.valid?L.valid(s):'';
+function allStates(){let out=[{}];L.vars.forEach(v=>{out=out.flatMap(o=>v.vals.map(x=>({...o,[v.k]:x})))});return out.filter(s=>!validWhy(s))}
+function allEdges(){const E=[];allStates().forEach(s=>L.acts.forEach(a=>{const t=a.f(s);if(t&&!validWhy(t)&&key(t)!==key(s))E.push({from:key(s),to:key(t),a:a.id})}));return E}
+
+// ---- Dibujo de un estado como mini mundo de píxeles ----
+const NW=150,NH=110;
+function mini(s){
+  const n=L.cells,cw=34,x0=-n*cw/2,y0=-30;let o='';
+  for(let i=0;i<n;i++){o+=`<rect x="${x0+i*cw+2}" y="${y0}" width="${cw-4}" height="${cw-4}" rx="3" style="fill:var(--tile)"/>`;}
+  if(L.charger)o+=`<rect x="${x0+4}" y="${y0+cw-11}" width="${cw-8}" height="5" style="fill:var(--lamp)"/>`;
+  if(L.lamps)[s.a,s.b].forEach((v,i)=>{o+=`<rect x="${x0+i*cw+cw/2-6}" y="${y0-14}" width="12" height="10" rx="2" style="fill:${v?'var(--lamp)':'var(--off)'}"/>`});
+  if(L.crate&&s.c!=null)o+=`<rect x="${x0+s.c*cw+7}" y="${y0+5}" width="${cw-14}" height="${cw-14}" style="fill:var(--wood)"/><path d="M${x0+s.c*cw+7} ${y0+5}l${cw-14} ${cw-14}" style="stroke:color-mix(in srgb,var(--wood) 55%,#000);stroke-width:2"/>`;
+  if(s.r!=null)o+=`<rect x="${x0+s.r*cw+9}" y="${y0+9}" width="${cw-18}" height="${cw-20}" style="fill:var(--bot)"/><rect x="${x0+s.r*cw+12}" y="${y0+4}" width="${cw-24}" height="6" style="fill:var(--bot)"/>`;
+  if(L.battery){const bx=-30,by=y0+cw+4;o+=`<rect x="${bx}" y="${by}" width="56" height="14" rx="2" style="fill:none;stroke:var(--edge);stroke-width:2"/><rect x="${bx+56}" y="${by+4}" width="4" height="6" style="fill:var(--edge)"/>`;for(let i=0;i<2;i++)o+=`<rect x="${bx+4+i*26}" y="${by+3}" width="22" height="8" style="fill:${i<s.e?'var(--lamp)':'var(--off)'}"/>`;}
+  return o;
+}
+
+// ---- Estado del juego ----
+function loadLevel(i){lvIdx=i;L=LEVELS[i];
+  G={phase:'states',nodes:[],edges:[],act:L.acts[0].id,src:null,init:null,goals:new Set(),pts:0,errs:0,pick:Object.fromEntries(L.vars.map(v=>[v.k,v.vals[0]])),predOk:false,goalOk:false};
+  fb('','');renderAll();}
+function fb(t,c){const e=$('#fb');e.textContent=t;e.className=c||''}
+function slot(n){const tot=allStates().length,cols=tot>6?4:3,c=n%cols,r=Math.floor(n/cols),rows=Math.ceil(tot/cols);
+  return[(900/cols)*(c+.5),(620/rows)*(r+.5)]}
+const node=k=>G.nodes.find(n=>n.k===k);
+
+function addState(s,auto){
+  const w=validWhy(s);
+  if(w){if(!auto){G.pts-=2;G.errs++}fb('Estado inválido: '+w+'.','bad');return renderAll()}
+  if(node(key(s))){fb('Ese estado ya está en el grafo: '+lab(s)+'.','bad');return renderAll()}
+  const [x,y]=slot(G.nodes.length);G.nodes.push({k:key(s),s:{...s},x,y});
+  if(!auto)G.pts+=3;
+  fb(G.nodes.length===allStates().length?'¡Están todos los estados! Pasa a las acciones.':'Añadido '+lab(s)+'.','good');renderAll();}
+function tryEdge(from,to,auto){
+  const a=L.acts.find(x=>x.id===G.act),s=node(from).s,t=a.f(s);
+  const bad=m=>{if(!auto){G.pts-=2;G.errs++}fb(m,'bad');G.src=null;renderAll()};
+  if(!t)return bad(`«${a.n}» no se puede aplicar en ${lab(s)}: ${a.why(s)}.`);
+  if(key(t)!==to)return bad(`«${a.n}» desde ${lab(s)} lleva a ${lab(t)}, no a ${lab(node(to).s)}.`);
+  if(G.edges.some(e=>e.from===from&&e.a===a.id))return bad(`Esa arista ya está. Las acciones son deterministas: «${a.n}» tiene un único sucesor desde ${lab(s)}.`);
+  G.edges.push({from,to,a:a.id,fl:Date.now()});G.src=null;if(!auto)G.pts+=5;
+  const tot=allEdges().length;fb(G.edges.length===tot?'¡Grafo completo! Ahora define el problema.':`Correcto: ${lab(s)} —${a.n}→ ${lab(t)}.`,'good');renderAll();}
+function clickNode(k){
+  if(G.phase==='edges'){
+    if(!G.src){G.src=k;fb('Origen: '+lab(node(k).s)+'. Ahora pulsa el estado al que lleva la acción.','');return renderAll()}
+    if(G.src===k){G.src=null;fb('','');return renderAll()}
+    return tryEdge(G.src,k)}
+  if(G.phase==='problem'){
+    const s=node(k).s;
+    if(G.init==null){if(L.init(s)){G.init=k;G.pts+=5;fb('Estado inicial correcto. Ahora marca todos los objetivos y comprueba.','good')}else{G.pts-=2;G.errs++;fb(lab(s)+' no es el estado inicial: buscamos '+L.initT+'.','bad')}return renderAll()}
+    G.goals.has(k)?G.goals.delete(k):G.goals.add(k);fb('','');renderAll()}}
+function checkGoals(auto){
+  const want=allStates().filter(L.goal).map(key),miss=want.filter(k=>!G.goals.has(k)),extra=[...G.goals].filter(k=>!want.includes(k));
+  if(!miss.length&&!extra.length){if(!auto)G.pts+=8;finish();return}
+  G.pts-=2;G.errs++;fb(`Revisa los objetivos: ${miss.length?'te falta'+(miss.length>1?'n '+miss.length:' 1'):''}${miss.length&&extra.length?' y ':''}${extra.length?(extra.length>1?'sobran '+extra.length:'sobra 1'):''}. Objetivo: ${L.goalT}.`,'bad');renderAll()}
+function reach(){const seen=new Set([G.init]),q=[G.init];while(q.length){const k=q.shift();G.edges.filter(e=>e.from===k).forEach(e=>{if(!seen.has(e.to)){seen.add(e.to);q.push(e.to)}})}return seen}
+function finish(){G.phase='done';G.goalOk=true;saved[L.id]=Math.max(saved[L.id]||0,G.pts);try{localStorage.setItem('grafo-progress',JSON.stringify(saved))}catch(e){}fb('','');renderAll()}
+
+function hint(){
+  let t='';
+  if(G.phase==='states'){const m=allStates().find(s=>!node(key(s)));t='Falta, por ejemplo, '+lab(m)+'. Cuenta: '+L.count+'.'}
+  else if(G.phase==='edges'){const m=allEdges().find(e=>!G.edges.some(x=>x.from===e.from&&x.a===e.a));const a=L.acts.find(x=>x.id===m.a);t=`Prueba «${a.n}» desde ${lab(node(m.from).s)}.`}
+  else if(G.phase==='problem'){t=G.init==null?'El inicial es '+L.initT+'.':'Objetivo: '+L.goalT+'. Hay '+allStates().filter(L.goal).length+' estados que lo cumplen.'}
+  else return;G.pts-=2;fb(t,'');renderAll()}
+function auto(){
+  if(G.phase==='states'){const m=allStates().find(s=>!node(key(s)));if(m)addState(m,true)}
+  else if(G.phase==='edges'){const m=allEdges().find(e=>!G.edges.some(x=>x.from===e.from&&x.a===e.a));if(m){G.act=m.a;tryEdge(m.from,m.to,true)}}
+  else if(G.phase==='problem'){if(G.init==null){G.init=key(allStates().find(L.init));fb('Inicial marcado.','');renderAll()}else{G.goals=new Set(allStates().filter(L.goal).map(key));checkGoals(true)}}}
+function next(){
+  if(G.phase==='states'){G.phase='edges';G.src=null}
+  else if(G.phase==='edges'){G.phase='problem'}
+  else if(G.phase==='problem'){return checkGoals(false)}
+  else if(G.phase==='done'&&lvIdx<LEVELS.length-1){return loadLevel(lvIdx+1)}
+  fb('','');renderAll()}
+
+// ---- Render ----
+const svg=$('#cv');
+function renderAll(){
+  $('#pts').textContent=G.pts;$('#errs').textContent=G.errs;
+  $('#levels').innerHTML=LEVELS.map((l,i)=>`<button class="lv" data-l="${i}" aria-pressed="${i===lvIdx}">${l.name}${saved[l.id]!=null?' <span class="ok">✓</span>':''}</button>`).join('');
+  $('#spec').innerHTML=`<h2>${L.title}</h2><p class="intro">${L.intro}</p><dl>
+    <dt>Variables de estado</dt><dd><ul>${L.vars.map(v=>`<li><code>${v.n}</code> ∈ {${v.vals.map(v.l).map(x=>x.replace('casilla ','')).join(', ')}}</li>`).join('')}</ul></dd>
+    ${L.valid?'<dt>Restricción</dt><dd>El robot y la caja no pueden ocupar la misma casilla.</dd>':''}
+    <dt>Estado</dt><dd><code>${L.tuple}</code></dd>
+    <dt>Acciones (precondición → efecto · coste)</dt><dd><ul>${L.acts.map(a=>`<li><b>${a.n}</b>: si ${a.pre} → ${a.eff} · ${a.c}</li>`).join('')}</ul></dd>
+    <dt>Problema</dt><dd>Inicial: ${L.initT}.<br>Objetivo: ${L.goalT}.</dd></dl>`;
+  const ph=[['states','1 Estados'],['edges','2 Acciones'],['problem','3 Problema'],['done','Resumen']],ord=ph.map(p=>p[0]),cur=ord.indexOf(G.phase);
+  $('#phases').innerHTML=ph.map((p,i)=>`<span class="ph ${i===cur?'on':i<cur?'done':''}">${p[1]}</span>`).join('');
+  const nS=allStates().length,nE=allEdges().length;
+  $('#cn').textContent=G.nodes.length+'/'+(G.phase==='states'&&!G.predOk?'?':nS);
+  $('#ce').textContent=G.phase==='states'?'—':G.edges.length+'/'+nE;
+  let tt='',td='',tools='',nx='';
+  if(G.phase==='states'){tt='Crea los estados';td='Elige un valor para cada variable y añade el estado al grafo. Un estado es una combinación de valores que respeta las restricciones.';
+    tools='<div class="vars">'+L.vars.map(v=>`<div class="var"><span>${v.n}</span><div class="seg">${v.vals.map(x=>`<button data-v="${v.k}" data-x="${x}" aria-pressed="${G.pick[v.k]===x}">${v.l(x).replace('casilla ','')}</button>`).join('')}</div></div>`).join('')+'</div><div class="acts"><button class="btn" id="add">Añadir '+lab(G.pick)+'</button></div>'+
+      `<div class="pred"><label for="pv">¿Cuántos estados válidos hay?</label><input id="pv" type="number" min="1" inputmode="numeric" ${G.predOk?'disabled value="'+nS+'"':''}><button class="btn ghost" id="pc" ${G.predOk?'disabled':''}>Comprobar (+5)</button>${G.predOk?'<span>✓ '+L.count+'</span>':''}</div>`;
+    nx=G.nodes.length===nS?'Siguiente: acciones':''}
+  else if(G.phase==='edges'){tt='Une los estados con acciones';td='Elige una acción, pulsa el estado de origen y luego el estado al que lleva. Solo cuentan las acciones que cambian el estado.';
+    tools='<div class="palette">'+L.acts.map(a=>`<button class="pa" data-a="${a.id}" aria-pressed="${G.act===a.id}"><b>${a.n} · ${a.c}</b><small>si ${a.pre} → ${a.eff}</small></button>`).join('')+'</div>';
+    nx=G.edges.length===nE?'Siguiente: el problema':''}
+  else if(G.phase==='problem'){tt=G.init==null?'Marca el estado inicial':'Marca los estados objetivo';td=G.init==null?'Pulsa el nodo que corresponde a '+L.initT+'.':'Pulsa todos los nodos donde se cumple: '+L.goalT+'. Pueden ser varios.';nx=G.init!=null?'Comprobar objetivos':''}
+  else{const R=reach(),gr=[...G.goals].filter(k=>R.has(k));tt='¡Nivel completado!';td=`Has construido el grafo con ${nS} estados y ${nE} aristas.`;nx=lvIdx<LEVELS.length-1?'Siguiente nivel':'';
+    $('#sum').innerHTML=[[nS,'estados válidos'],[R.size,'alcanzables desde el inicial'],[nE,'aristas (acciones)'],[(nE/nS).toFixed(2).replace('.',','),'ramificación media'],[G.goals.size,'estados objetivo'],[gr.length,'objetivos alcanzables']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+    $('#moral').textContent=L.moral}
+  $('#foot').hidden=G.phase!=='done';
+  $('#tt').textContent=tt;$('#td').textContent=td;$('#tools').innerHTML=tools;
+  const nb=$('#next');nb.hidden=!nx;nb.textContent=nx;
+  $('#hint').hidden=$('#auto').hidden=G.phase==='done';
+  drawGraph();
+}
+function edgePts(a,b,off){
+  const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,px=-uy*off,py=ux*off;
+  const cut=(ux,uy)=>{const tx=Math.abs(ux)>1e-6?(NW/2+6)/Math.abs(ux):1e9,ty=Math.abs(uy)>1e-6?(NH/2+6)/Math.abs(uy):1e9;return Math.min(tx,ty)};
+  const c1=cut(ux,uy);return{s:[a.x+ux*c1+px,a.y+uy*c1+py],e:[b.x-ux*(c1+4)+px,b.y-uy*(c1+4)+py],m:[(a.x+b.x)/2+px*1.8,(a.y+b.y)/2+py*1.8]}}
+function drawGraph(){
+  let o='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--edge)"/></marker></defs>';
+  const done=G.phase==='done',R=done?reach():null,now=Date.now();
+  G.edges.forEach(e=>{const a=node(e.from),b=node(e.to),rev=G.edges.some(x=>x.from===e.to&&x.to===e.from),p=edgePts(a,b,rev?14:0),ac=L.acts.find(x=>x.id===e.a);
+    o+=`<g class="ed${now-e.fl<900?' flash':''}"><path d="M${p.s} L${p.e}" marker-end="url(#ar)"/><text x="${p.m[0]}" y="${p.m[1]+4}" text-anchor="middle">${ac.n}·${ac.c}</text></g>`});
+  G.nodes.forEach(n=>{let c='nd';if(G.src===n.k)c+=' src';if(G.init===n.k)c+=' init';if(G.goals.has(n.k))c+=done?' goal goalmark':' goalmark';if(done&&!R.has(n.k))c+=' unr';
+    const tag=G.init===n.k?['inicial','var(--start)']:G.goals.has(n.k)?['objetivo','var(--goal)']:done&&!R.has(n.k)?['inalcanzable','var(--soft)']:null;
+    o+=`<g class="${c}" data-k="${n.k}" transform="translate(${n.x} ${n.y})" tabindex="0" role="button" aria-label="Estado ${lab(n.s)}"><rect class="card-r" x="${-NW/2}" y="${-NH/2}" width="${NW}" height="${NH}" rx="14"/>${mini(n.s)}<text x="0" y="${NH/2-12}" text-anchor="middle">${lab(n.s)}</text>${tag?`<text class="tagt" x="0" y="${-NH/2-8}" text-anchor="middle" style="fill:${tag[1]}">${tag[0]}</text>`:''}</g>`});
+  if(!G.nodes.length)o+='<text class="empty" x="450" y="310" text-anchor="middle">Aún no hay estados. Créalos con el panel de la izquierda.</text>';
+  svg.innerHTML=o;
+}
+
+// ---- Interacción ----
+let drag=null;
+const pt=e=>{const m=svg.getScreenCTM().inverse(),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return[p.x,p.y]};
+svg.addEventListener('pointerdown',e=>{const g=e.target.closest('.nd');if(!g)return;const n=node(g.dataset.k),[x,y]=pt(e);drag={n,dx:n.x-x,dy:n.y-y,x0:e.clientX,y0:e.clientY,moved:false,id:e.pointerId};svg.setPointerCapture(e.pointerId)});
+svg.addEventListener('pointermove',e=>{if(!drag)return;if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>5)drag.moved=true;if(!drag.moved)return;const[x,y]=pt(e);drag.n.x=Math.max(NW/2,Math.min(900-NW/2,x+drag.dx));drag.n.y=Math.max(NH/2+18,Math.min(620-NH/2,y+drag.dy));drawGraph()});
+svg.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;if(!d.moved)clickNode(d.n.k)});
+svg.addEventListener('keydown',e=>{const g=e.target.closest('.nd');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();clickNode(g.dataset.k)}});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.l!=null)return loadLevel(+t.dataset.l);
+  if(t.dataset.v){G.pick[t.dataset.v]=+t.dataset.x;return renderAll()}
+  if(t.dataset.a){G.act=t.dataset.a;G.src=null;return renderAll()}
+  if(t.id==='add')return addState({...G.pick});
+  if(t.id==='pc'){const v=+$('#pv').value;if(v===allStates().length){G.predOk=true;G.pts+=5;fb('¡Exacto! '+L.count+'.','good')}else{G.pts-=1;G.errs++;fb('No son '+(v||'esos')+'. Combina los valores de cada variable y descuenta los que violan las restricciones.','bad')}return renderAll()}
+  if(t.id==='next')return next();
+  if(t.id==='hint')return hint();
+  if(t.id==='auto')return auto();
+  if(t.id==='again')return loadLevel(lvIdx);
+});
+setInterval(()=>{if(G.edges.some(e=>Date.now()-e.fl<1200))drawGraph()},400);
+loadLevel(0);
+}
+</script>
+</body>
+</html>
