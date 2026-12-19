@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La tarta SAT</title>
+<meta name="claude:search" content="Ejercicio interactivo para clase sobre satisfacibilidad (SAT, 3-SAT) y problemas NP-completos. Se eligen las frutas de una tarta y se ve qué clientes quedan satisfechos, se traduce cada petición a lógica proposicional con corrección automática por tabla de verdad, se busca la solución por fuerza bruta y se generan pedidos aleatorios. Incluye un tableau semántico paso a paso para decidir si las peticiones son satisfacibles con distintas lecturas del enunciado. Estilo de pastelería con una tarta dibujada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff6f2,#1c0e11);--ink:light-dark(#2a1015,#fbe9ec);--soft:light-dark(#6d4a50,#cfaeb4);--card:light-dark(#ffffff,#2b171b);--line:light-dark(#f0d6da,#47262d);--hero:light-dark(#ffd6de,#3b1520);--acc:light-dark(#d1123f,#ff6b8a);--ok:light-dark(#2f7a12,#9ad85a);--okbg:light-dark(#e5f6d6,#203a12);--bad:light-dark(#b3122f,#ff7d96);--badbg:light-dark(#ffe1e6,#4a1724);--choc:light-dark(#5a2e1e,#7a4330)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:21px}
+p{max-width:68ch}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:inherit;font-weight:800;min-height:44px;border-radius:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink);padding:6px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.scroll,pre{overflow-x:auto}
+.fi{width:30px;height:30px;vertical-align:middle;flex:none}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="f-M" viewBox="0 0 40 40"><path d="M20 13c-4-3-13-2-14 6-1 9 5 18 10 18 2 0 3-1 4-1s2 1 4 1c5 0 11-9 10-18-1-8-10-9-14-6z" fill="#e0263b"/><ellipse cx="13" cy="20" rx="3" ry="5" fill="#ff8a95" opacity=".7"/><path d="M20 13c0-3 1-6 3-8" stroke="#6b3b1f" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M22 9c3-4 8-4 10-2-3 3-7 4-10 2z" fill="#4c9a1c"/></symbol>
+ <symbol id="f-P" viewBox="0 0 40 40"><path d="M20 7c-3 0-4 3-4 7 0 3-7 7-7 14 0 6 5 10 11 10s11-4 11-10c0-7-7-11-7-14 0-4-1-7-4-7z" fill="#8cc63f"/><ellipse cx="15" cy="28" rx="3" ry="5" fill="#c9ee86" opacity=".8"/><path d="M20 8c0-2 1-4 2-5" stroke="#6b3b1f" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+ <symbol id="f-L" viewBox="0 0 40 40"><path d="M6 9c2 14 11 23 27 21 2 0 2-3 1-3-12 0-19-8-22-19-1-3-6-3-6 1z" fill="#f5c518"/><path d="M12 10c3 9 9 15 19 16" stroke="#d99b06" stroke-width="1.6" fill="none"/><path d="M6 9c0-2 3-3 5-2l-1 3z" fill="#5b3a12"/></symbol>
+ <symbol id="f-F" viewBox="0 0 40 40"><path d="M20 37c-8-4-14-13-14-20 0-5 6-7 14-7s14 2 14 7c0 7-6 16-14 20z" fill="#e11d48"/><g fill="#ffe08a"><ellipse cx="14" cy="18" rx="1" ry="1.5"/><ellipse cx="20" cy="17" rx="1" ry="1.5"/><ellipse cx="26" cy="18" rx="1" ry="1.5"/><ellipse cx="17" cy="24" rx="1" ry="1.5"/><ellipse cx="23" cy="24" rx="1" ry="1.5"/><ellipse cx="20" cy="30" rx="1" ry="1.5"/></g><path d="M11 12l4-6 5 4 5-4 4 6-9 2z" fill="#3f8f1a"/></symbol>
+</svg>
+
+<style>
+#hero{background:var(--hero)}
+#hero .grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:820px){#hero .grid{grid-template-columns:minmax(0,1fr)}}
+.lead{font-size:17px;color:var(--soft)}
+#cake{width:100%;max-width:520px;display:block;margin:6px auto 0}
+.tog{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px}
+.tog button{display:flex;align-items:center;gap:8px;border-color:var(--line);background:var(--card);opacity:.75}
+.tog button[aria-pressed=true]{border-color:var(--ink);opacity:1;box-shadow:0 3px 0 var(--ink)}
+.tog .v{font-family:ui-monospace,Menlo,monospace;font-size:14px;color:var(--soft)}
+#score{font-family:Fredoka,sans-serif;font-size:24px;margin:2px 0 12px}
+.clients{display:grid;gap:10px}
+.cl{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.cl.y{border-color:var(--ok)}.cl.n{border-color:var(--bad);background:var(--badbg)}
+.cl .av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-family:Fredoka,sans-serif;font-size:19px;background:var(--hero);grid-row:span 2}
+.cl .q{font-weight:600}
+.cl .ic{display:flex;align-items:center;gap:4px;flex-wrap:wrap;color:var(--soft);font-weight:800}
+.cl .ic .x{position:relative;display:inline-flex}
+.cl .ic .x::after{content:"";position:absolute;inset:45% -6px auto;height:3px;background:var(--bad);transform:rotate(-20deg);border-radius:2px}
+.cl .st{grid-row:span 2;font-weight:800;font-size:15px}
+</style>
+<header id="hero" class="band">
+ <div class="wrap grid">
+  <div>
+   <h1>La tarta que contenta a todos</h1>
+   <p class="lead">Cinco clientes encargan una tarta de frutas y cada uno pone una condición. Elige qué frutas lleva la tarta: ¿hay alguna combinación que satisfaga a todos a la vez? Eso es, exactamente, el problema SAT.</p>
+   <svg id="cake" viewBox="0 0 360 250" role="img" aria-label="Tarta con las frutas elegidas">
+    <ellipse cx="180" cy="226" rx="168" ry="20" fill="var(--line)"/>
+    <ellipse cx="180" cy="218" rx="150" ry="18" fill="#fff" stroke="#e7cfd3" stroke-width="2"/>
+    <path d="M52 118v88c0 13 57 22 128 22s128-9 128-22v-88z" fill="#f2b8a2"/>
+    <path d="M52 160c0 13 57 22 128 22s128-9 128-22v14c0 13-57 22-128 22S52 187 52 174z" fill="#e2456a"/>
+    <path d="M52 118v88c0 13 57 22 128 22s128-9 128-22v-88" fill="none" stroke="var(--choc)" stroke-opacity=".25" stroke-width="2"/>
+    <ellipse cx="180" cy="118" rx="128" ry="30" fill="#fffaf5"/>
+    <path d="M52 118c0 10 10 18 16 18 5 0 5 14 11 14s5-10 10-10 6 8 12 8 6-6 12-4c8 3 30 6 67 6s57-3 66-6c6-2 7 6 13 6s6-10 11-8c5 2 6 12 11 12s6-14 10-14c7 0 18-8 18-22" fill="#fffaf5"/>
+    <g id="tops"></g>
+    <text id="empty" x="180" y="124" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="16" fill="#a3757d">tarta sin fruta</text>
+   </svg>
+   <div class="tog" id="tog"></div>
+  </div>
+  <div>
+   <div id="score" aria-live="polite"></div>
+   <div class="clients" id="clients"></div>
+  </div>
+ </div>
+</header>
+
+<style>
+#trad .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){#trad .grid{grid-template-columns:minmax(0,1fr)}}
+.vars{display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 22px;font-weight:600}
+.vars span{display:inline-flex;align-items:center;gap:6px}
+.vars b{font-family:ui-monospace,Menlo,monospace;font-size:18px;color:var(--acc)}
+.ex{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px}
+.ex h3{display:flex;align-items:center;gap:10px}
+.ex .say{margin:0 0 10px;font-style:italic}
+.ex input{width:100%;font:18px ui-monospace,Menlo,monospace;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.keys button{min-width:44px;padding:4px 10px;font-family:ui-monospace,Menlo,monospace;font-size:17px;border-width:1px;border-color:var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.res{margin-top:10px;padding:10px 12px;border-radius:10px;font-weight:600;display:none}
+.res.y{display:block;background:var(--okbg);color:var(--ok)}.res.n{display:block;background:var(--badbg);color:var(--bad)}
+.sol{margin-top:10px;display:none;border-left:4px solid var(--acc);padding:4px 0 4px 12px}
+.sol.on{display:block}
+.sol p{margin:.3em 0}
+.sol .mono{font-size:17px}
+.help{font-size:15px;color:var(--soft)}
+</style>
+<section id="trad" class="band">
+ <div class="wrap">
+  <h2>Traduce cada petición a lógica proposicional</h2>
+  <p>Una variable por ingrediente: vale 1 (verdadero) si la tarta lo lleva y 0 si no. Escribe la condición de cada cliente; la página compara tu fórmula con la correcta en las 16 combinaciones posibles y, si no coinciden, te enseña un contraejemplo.</p>
+  <div class="vars" id="vars"></div>
+  <p class="help">Puedes usar los botones o el teclado: <code>~</code> o <code>!</code> para ¬, <code>&amp;</code> para ∧, <code>|</code> o <code>v</code> para ∨, <code>-&gt;</code> para →, <code>&lt;-&gt;</code> para ↔.</p>
+  <div class="grid" id="exs"></div>
+ </div>
+</section>
+
+<style>
+#fnc{background:var(--card);border-block:2px solid var(--line)}
+.formula{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:clamp(17px,2vw,22px) ui-monospace,Menlo,monospace;margin:14px 0 22px}
+.formula .c{padding:6px 10px;border-radius:10px;border:2px solid var(--ok);background:var(--okbg)}
+.formula .c.n{border-color:var(--bad);background:var(--badbg)}
+.formula .and{font-weight:800;color:var(--soft)}
+table.tt{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:560px;width:100%}
+.tt th,.tt td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line)}
+.tt th{font-family:Fredoka,sans-serif;font-weight:500}
+.tt tbody tr{cursor:pointer}
+.tt tbody tr:hover{background:var(--hero)}
+.tt tr.cur{outline:3px solid var(--ink);outline-offset:-3px}
+.tt tr.scan{background:#ffe27a;color:#2a1015}
+.tt tr.win td:last-child{background:var(--okbg);color:var(--ok);font-weight:800}
+.tt .sep{border-left:2px solid var(--line)}
+#bfmsg{font-weight:700;min-height:1.6em;margin:10px 0}
+</style>
+<section id="fnc" class="band">
+ <div class="wrap">
+  <h2>Todas las peticiones juntas: una fórmula en FNC</h2>
+  <p>El pedido completo es la conjunción (∧) de las cinco condiciones. Cada condición es una disyunción de tres literales, así que la fórmula está en forma normal conjuntiva con cláusulas de tamaño 3: es una instancia de <b>3-SAT</b>. Los colores siguen a la tarta de arriba.</p>
+  <div class="formula" id="formula"></div>
+  <div class="row"><button class="pri" id="bf">Probar las 16 combinaciones</button><span class="help">o pulsa una fila para ponerla en la tarta</span></div>
+  <div id="bfmsg" aria-live="polite"></div>
+  <div class="scroll"><table class="tt" id="tt"></table></div>
+ </div>
+</section>
+
+<style>
+#np .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+@media(max-width:820px){#np .grid{grid-template-columns:minmax(0,1fr)}}
+.big{font-family:Fredoka,sans-serif;font-size:clamp(30px,4.4vw,48px);line-height:1.1;color:var(--acc);overflow-wrap:anywhere}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
+.cmp{display:grid;gap:10px;margin-top:16px}
+.cmp .lab{display:flex;justify-content:space-between;gap:10px;font-weight:600;flex-wrap:wrap}
+.cmp .bar{height:16px;border-radius:8px;background:var(--line);overflow:hidden}
+.cmp .bar i{display:block;height:100%;background:var(--acc)}
+.cmp .bar.v i{background:var(--ok)}
+.pts{padding-left:1.2em}.pts li{margin:.35em 0}
+</style>
+<section id="np" class="band">
+ <div class="wrap grid">
+  <div>
+   <h2>Comprobar es fácil; encontrar, no</h2>
+   <p>Si alguien te trae una receta, verificar que contenta a todos es rápido: se revisan las cláusulas una a una. Pero si hay que <em>buscarla</em> y no se conoce un truco mejor, toca probar combinaciones, y con <b>n</b> ingredientes hay 2<sup>n</sup>.</p>
+   <label for="n" style="font-weight:800">Ingredientes en la carta: <span id="nv"></span></label>
+   <input type="range" id="n" min="4" max="100" value="40">
+   <div class="big" id="combos"></div>
+   <p id="ttime" style="margin-top:4px"></p>
+   <div class="cmp">
+    <div><div class="lab"><span>Verificar una receta (≈ 3·4,3·n comprobaciones)</span><span id="vlab"></span></div><div class="bar v"><i id="vbar"></i></div></div>
+    <div><div class="lab"><span>Probarlas todas (2<sup>n</sup> recetas), en escala logarítmica</span><span id="slab"></span></div><div class="bar"><i id="sbar"></i></div></div>
+   </div>
+   <p class="help">Supone un ordenador que revisa mil millones de recetas por segundo. Edad del universo: unos 13 800 millones de años.</p>
+  </div>
+  <div>
+   <h3>Lo que hay detrás</h3>
+   <ul class="pts">
+    <li><b>SAT está en NP:</b> la receta es un certificado que se verifica en tiempo polinómico.</li>
+    <li><b>Teorema de Cook–Levin (1971):</b> SAT es NP-completo; cualquier problema de NP se reduce a él en tiempo polinómico.</li>
+    <li><b>3-SAT</b>, como nuestro pedido, sigue siendo NP-completo. Con cláusulas de dos literales (2-SAT) se resuelve en tiempo polinómico.</li>
+    <li>Nadie conoce un algoritmo polinómico para SAT. Encontrarlo, o demostrar que no existe, resolvería P = NP.</li>
+    <li>En la práctica, los resolutores SAT (DPLL, CDCL) podan el árbol de búsqueda y resuelven instancias enormes, aunque en el peor caso siguen siendo exponenciales.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<style>
+#reto{background:var(--hero)}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:10px 0 16px}
+.ctl label{display:grid;gap:4px;font-weight:700}
+.ctl input{font:16px Nunito,sans-serif;width:90px;min-height:44px;padding:6px 10px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chips button{display:flex;align-items:center;gap:8px;border-color:var(--line);opacity:.7}
+.chips button[aria-pressed=true]{border-color:var(--ink);opacity:1;box-shadow:0 3px 0 var(--ink)}
+.dot{width:16px;height:16px;border-radius:50%;flex:none}
+#rscore{font-family:Fredoka,sans-serif;font-size:24px;margin:4px 0 10px}
+.rl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.rc{background:var(--card);border:2px solid var(--ok);border-radius:12px;padding:8px 12px;font-size:15px}
+.rc.n{border-color:var(--bad);background:var(--badbg)}
+.rc .cl3{display:none;font-family:ui-monospace,Menlo,monospace;color:var(--soft);margin-top:2px}
+.showc .rc .cl3{display:block}
+#rmsg{font-weight:700;margin:12px 0;min-height:1.6em}
+</style>
+<section id="reto" class="band">
+ <div class="wrap">
+  <h2>Reto: un pedido aleatorio</h2>
+  <p>Genera un pedido con más ingredientes y más clientes. Intenta contentarlos a mano, escribe las cláusulas y, cuando te rindas, deja que la búsqueda por fuerza bruta lo resuelva. Con unos 4,3 clientes por ingrediente los pedidos aleatorios están en el límite entre «tiene solución» y «no la tiene», y son los más difíciles.</p>
+  <div class="ctl">
+   <label for="rn">Ingredientes<input type="number" id="rn" min="4" max="12" value="7"></label>
+   <label for="rm">Clientes<input type="number" id="rm" min="3" max="60" value="24"></label>
+   <button class="pri" id="gen">Nuevo pedido</button>
+   <button id="solve">Resolver por fuerza bruta</button>
+   <button id="showc" aria-pressed="false">Mostrar cláusulas</button>
+  </div>
+  <div class="chips" id="rchips"></div>
+  <div id="rscore" aria-live="polite"></div>
+  <div id="rmsg" aria-live="polite"></div>
+  <div class="rl" id="rlist"></div>
+ </div>
+</section>
+
+<style>
+#tab .grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:900px){#tab .grid{grid-template-columns:minmax(0,1fr)}}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.seg button{border-color:var(--line)}
+.seg button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#fff}
+.set{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 16px;font:17px ui-monospace,Menlo,monospace}
+.set div{padding:3px 0}
+.set small{font-family:Nunito,sans-serif;color:var(--soft);font-size:14px}
+.chk{display:flex;align-items:center;gap:10px;font-weight:700;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+#tq{margin:14px 0 6px;font-weight:800}
+#tans{margin-top:8px}
+.tree{padding:12px 4px 16px;display:flex;justify-content:center;min-width:max-content}
+.tn{display:flex;flex-direction:column;align-items:center}
+.tn>.box{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:6px 10px;font:14px/1.45 ui-monospace,Menlo,monospace;white-space:nowrap}
+.tn>.box .r{color:var(--soft);font-size:12px;margin-left:6px}
+.tn.x>.box{border-color:var(--bad)}.tn.o>.box{border-color:var(--ok);background:var(--okbg)}
+.tn .end{font:700 13px Nunito,sans-serif;margin-top:4px;text-align:center;white-space:nowrap}
+.kids{display:flex;gap:14px;padding-top:18px;position:relative;align-items:flex-start}
+.kids::before{content:"";position:absolute;top:8px;left:10%;right:10%;border-top:2px solid var(--soft)}
+.kids>.tn{position:relative}
+.kids>.tn::before{content:"";position:absolute;top:-10px;left:50%;height:10px;border-left:2px solid var(--soft)}
+.tn.skip>.box{border-style:dashed;color:var(--soft)}
+.hid{visibility:hidden}
+</style>
+<section id="tab" class="band">
+ <div class="wrap">
+  <h2>¿Son satisfacibles todas las peticiones? Tableau</h2>
+  <p>La figura deja abierta cómo leer las condiciones de Carla, David y Eva («si 🍎 + 🍐 o 🍓»). Cada lectura da otro conjunto de fórmulas. Para cada una, decide primero si el conjunto es satisfacible y compruébalo después con un tableau: si todas las ramas se cierran, es insatisfacible; una rama abierta y completa da una tarta que contenta a todos.</p>
+  <div class="grid">
+   <div>
+    <div style="font-weight:800">Lectura de «si X + Y o fresa»</div>
+    <div class="seg" id="tvar"></div>
+    <label class="chk" for="tnoF"><input type="checkbox" id="tnoF"> Añadir a Fidel: «Sin fresa, por favor» (¬F)</label>
+    <div class="set" id="tset"></div>
+    <div id="tq">¿Es satisfacible este conjunto?</div>
+    <div class="row"><button id="tyes">Sí, tiene modelo</button><button id="tno">No, es insatisfacible</button></div>
+    <div class="res" id="tans" aria-live="polite"></div>
+   </div>
+   <div>
+    <div class="row">
+     <button class="pri" id="tstep">Siguiente paso</button><button id="tall">Tableau completo</button><button id="treset">Reiniciar</button>
+    </div>
+    <label class="chk" for="tstop"><input type="checkbox" id="tstop" checked> Parar en la primera rama abierta</label>
+    <p class="help" style="margin:0">Se aplican primero las reglas α (no ramifican) y después las β, empezando por la que cierra más ramas. Pulsa sobre una tarta abierta para ponerla arriba.</p>
+    <div class="scroll" style="border:2px solid var(--line);border-radius:16px;margin-top:10px;background:var(--bg)"><div class="tree" id="tree"></div></div>
+    <p id="tinfo" class="help"></p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+footer{font-size:15px;color:var(--soft)}
+</style>
+<footer class="band"><div class="wrap"><p>Los nombres de los clientes y los pedidos aleatorios son de ejemplo. En las secciones de arriba, la condición de Carla, David y Eva se lee como implicación: «si lleva estas dos, entonces también fresa»; la sección del tableau compara esa lectura con las otras dos.</p></div></footer>
+
+<script>
+{
+const ORDER=['M','P','L','F'];
+const NAME={M:'manzana',P:'pera',L:'plátano',F:'fresa'};
+const CL=[
+ {who:'Ana',say:'Me vale manzana, pera o plátano, pero alguna tiene que llevar.',kind:'any',lits:[['M',1],['P',1],['L',1]],
+  sol:['M ∨ P ∨ L','Ya es una cláusula: al menos una de las tres variables es verdadera.']},
+ {who:'Bruno',say:'Manzana, pera y plátano a la vez, no: demasiada fruta.',kind:'none',lits:[['M',0],['P',0],['L',0]],
+  sol:['¬(M ∧ P ∧ L) ≡ ¬M ∨ ¬P ∨ ¬L','Por De Morgan, «no las tres» equivale a «falta al menos una».']},
+ {who:'Carla',say:'Si lleva manzana y pera, entonces quiero fresa.',kind:'imp',a:'M',b:'P',lits:[['M',0],['P',0],['F',1]],
+  sol:['(M ∧ P) → F ≡ ¬(M ∧ P) ∨ F ≡ ¬M ∨ ¬P ∨ F','Se elimina la implicación (A → B ≡ ¬A ∨ B) y se aplica De Morgan. Para debatir en clase: si «o» se leyera como «o bien», sería (M ∧ P) ∨ F ≡ (M ∨ F) ∧ (P ∨ F), dos cláusulas en lugar de una.']},
+ {who:'David',say:'Si lleva pera y plátano, entonces quiero fresa.',kind:'imp',a:'P',b:'L',lits:[['P',0],['L',0],['F',1]],
+  sol:['(P ∧ L) → F ≡ ¬P ∨ ¬L ∨ F','Mismo patrón que la anterior.']},
+ {who:'Eva',say:'Si lleva plátano y manzana, entonces quiero fresa.',kind:'imp',a:'L',b:'M',lits:[['L',0],['M',0],['F',1]],
+  sol:['(L ∧ M) → F ≡ ¬L ∨ ¬M ∨ F','Mismo patrón otra vez. ¿Qué tarta contenta a las tres? Una sin parejas de frutas, o con fresa.']}
+];
+let st={S:{M:true,P:true,L:false,F:false},ans:{},open:{},rn:7,rm:24,R:null,RS:null,showc:false,tv:'imp',tnoF:false,tstop:true,tstep:0};
+const $=i=>document.getElementById(i);
+const ico=(v,c='fi')=>`<svg class="${c}" viewBox="0 0 40 40" aria-hidden="true"><use href="#f-${v}"/></svg>`;
+const sat=(lits,a)=>lits.some(([v,s])=>a[v]===!!s);
+const lit=([v,s])=>(s?'':'¬')+v;
+const hot=window.claude?.hot;
+
+/* tarta y clientes */
+const SPOT={M:[118,86],P:[170,72],L:[218,90],F:[164,106]};
+function drawCake(){
+ const S=st.S;
+ $('tops').innerHTML=ORDER.filter(v=>S[v]).map(v=>{const[x,y]=SPOT[v];return `<use href="#f-${v}" x="${x-30}" y="${y-34}" width="62" height="62"/>`}).join('');
+ $('empty').style.display=ORDER.some(v=>S[v])?'none':'';
+ $('tog').innerHTML=ORDER.map(v=>`<button id="t-${v}" data-v="${v}" aria-pressed="${S[v]}">${ico(v)}${NAME[v][0].toUpperCase()+NAME[v].slice(1)} <span class="v">${v}=${S[v]?1:0}</span></button>`).join('');
+}
+function iconsFor(c){
+ if(c.kind==='any')return c.lits.map(([v])=>ico(v)).join('');
+ if(c.kind==='none')return `<span class="x">${c.lits.map(([v])=>ico(v)).join('')}</span>`;
+ return `si ${ico(c.a)} + ${ico(c.b)} → ${ico('F')}`;
+}
+function drawClients(){
+ const ok=CL.map(c=>sat(c.lits,st.S));const k=ok.filter(Boolean).length;
+ $('score').innerHTML=k===5?`<span class="ok">Los 5 clientes contentos: fórmula satisfecha</span>`:`${k} de 5 clientes contentos`;
+ $('clients').innerHTML=CL.map((c,i)=>`<div class="cl ${ok[i]?'y':'n'}"><div class="av">${c.who[0]}</div><div class="q">${c.who}: «${c.say}»</div><div class="st ${ok[i]?'ok':'bad'}">${ok[i]?'✓ contento':'✗ se queja'}</div><div class="ic">${iconsFor(c)}</div></div>`).join('');
+}
+
+/* traducción */
+$('vars').innerHTML=ORDER.map(v=>`<span>${ico(v)}<b>${v}</b> = la tarta lleva ${NAME[v]}</span>`).join('');
+const KEYS=['¬','∧','∨','→','↔','(',')',...ORDER];
+$('exs').innerHTML=CL.map((c,i)=>`<div class="ex"><h3><span>${i+1}. ${c.who}</span></h3><p class="say">«${c.say}»</p>
+ <input id="in${i}" aria-label="Fórmula de ${c.who}" autocomplete="off" spellcheck="false" placeholder="Escribe la fórmula">
+ <div class="keys">${KEYS.map(k=>`<button data-k="${k}" data-i="${i}" aria-label="Insertar ${k}">${k}</button>`).join('')}</div>
+ <div class="row"><button class="pri" data-chk="${i}">Comprobar</button><button data-sol="${i}" aria-expanded="false">Ver solución</button></div>
+ <div class="res" id="res${i}" aria-live="polite"></div>
+ <div class="sol" id="sol${i}"><p class="mono">${c.sol[0]}</p><p>${c.sol[1]}</p></div></div>`).join('');
+
+function parse(src){
+ const ops=[['<->','IFF'],['<=>','IFF'],['↔','IFF'],['->','IMP'],['=>','IMP'],['→','IMP'],['¬','NOT'],['~','NOT'],['!','NOT'],['-','NOT'],['∧','AND'],['&&','AND'],['&','AND'],['^','AND'],['∨','OR'],['||','OR'],['|','OR'],['+','OR'],['v','OR'],['V','OR'],['(','('],[')',')']];
+ const t=[];let i=0;src=src.replace(/\s+/g,'');
+ if(!src)throw 'Escribe una fórmula.';
+ while(i<src.length){
+  const ch=src[i].toUpperCase();
+  if(ORDER.includes(ch)){t.push({v:ch});i++;continue}
+  const m=ops.find(([s])=>src.startsWith(s,i));
+  if(m){t.push(m[1]);i+=m[0].length;continue}
+  throw `No reconozco «${src[i]}». Usa ${ORDER.join(', ')} y los conectivos.`;
+ }
+ let p=0;const peek=()=>t[p],eat=x=>{if(t[p]!==x)throw 'La fórmula está incompleta o le sobra algo (revisa los paréntesis).';p++};
+ const un=()=>{const k=peek();
+  if(k==='NOT'){p++;const f=un();return a=>!f(a)}
+  if(k==='('){p++;const f=iff();eat(')');return f}
+  if(k&&k.v){p++;return a=>a[k.v]}
+  throw 'Falta una variable o un paréntesis en algún sitio.'};
+ const and=()=>{let f=un();while(peek()==='AND'){p++;const g=un(),h=f;f=a=>h(a)&&g(a)}return f};
+ const or=()=>{let f=and();while(peek()==='OR'){p++;const g=and(),h=f;f=a=>h(a)||g(a)}return f};
+ const imp=()=>{const f=or();if(peek()==='IMP'){p++;const g=imp();return a=>!f(a)||g(a)}return f};
+ const iff=()=>{let f=imp();while(peek()==='IFF'){p++;const g=imp(),h=f;f=a=>h(a)===g(a)}return f};
+ const f=iff();if(p<t.length)throw 'Sobra algo al final (¿un paréntesis de más?).';return f;
+}
+const assign=k=>Object.fromEntries(ORDER.map((v,j)=>[v,!!(k>>(3-j)&1)]));
+const show=a=>ORDER.map(v=>`${v}=${a[v]?1:0}`).join(', ');
+function check(i){
+ const r=$('res'+i),c=CL[i];
+ try{
+  const f=parse($('in'+i).value);
+  for(let k=0;k<16;k++){const a=assign(k),want=sat(c.lits,a),got=!!f(a);
+   if(want!==got){r.className='res n';r.textContent=`Todavía no. Con ${show(a)} tu fórmula da ${got?'verdadero':'falso'}, pero ${c.who} estaría ${want?'contento':'descontento'}.`;return}}
+  r.className='res y';r.textContent='¡Correcto! Tu fórmula es equivalente a la condición en las 16 combinaciones.';
+ }catch(e){r.className='res n';r.textContent=String(e)}
+}
+
+/* FNC y tabla */
+function drawFormula(){
+ $('formula').innerHTML=CL.map((c,i)=>`<span class="c ${sat(c.lits,st.S)?'':'n'}" title="${c.who}">(${c.lits.map(lit).join(' ∨ ')})</span>`).join('<span class="and">∧</span>');
+}
+const TT=$('tt');
+TT.innerHTML=`<thead><tr>${ORDER.map(v=>`<th>${v}</th>`).join('')}${CL.map((c,i)=>`<th class="${i?'':'sep'}" title="${c.who}">${c.who}</th>`).join('')}<th class="sep">¿Todos?</th></tr></thead><tbody>`+
+ Array.from({length:16},(_,k)=>{const a=assign(k),r=CL.map(c=>sat(c.lits,a)),all=r.every(Boolean);
+  return `<tr data-k="${k}" class="${all?'win':''}">${ORDER.map(v=>`<td>${a[v]?1:0}</td>`).join('')}${r.map((x,i)=>`<td class="${i?'':'sep'} ${x?'ok':'bad'}">${x?'✓':'✗'}</td>`).join('')}<td class="sep ${all?'':'bad'}">${all?'sí':'no'}</td></tr>`}).join('')+'</tbody>';
+function markRow(){const cur=ORDER.reduce((s,v)=>s*2+(st.S[v]?1:0),0);TT.querySelectorAll('tbody tr').forEach(tr=>tr.classList.toggle('cur',+tr.dataset.k===cur))}
+let timer=null;
+$('bf').addEventListener('click',()=>{
+ clearInterval(timer);const rows=[...TT.querySelectorAll('tbody tr')];let k=0,found=0;
+ const fast=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const step=()=>{rows.forEach(r=>r.classList.remove('scan'));
+  if(k>=16){clearInterval(timer);$('bfmsg').innerHTML=`Comprobadas las 16 combinaciones: <span class="ok">${found} satisfacen a todos</span>. La fórmula es satisfacible.`;return}
+  rows[k].classList.add('scan');if(CL.every(c=>sat(c.lits,assign(k))))found++;
+  $('bfmsg').textContent=`Probando combinación ${k+1} de 16… soluciones encontradas: ${found}`;k++};
+ if(fast){while(k<16)step();step()}else timer=setInterval(step,220);
+});
+TT.addEventListener('click',e=>{const tr=e.target.closest('tbody tr');if(!tr)return;st.S=assign(+tr.dataset.k);render()});
+
+/* crecimiento */
+function sci(x){if(x<1e6)return Math.round(x).toLocaleString('es-ES');const e=Math.floor(Math.log10(x));return `${(x/10**e).toLocaleString('es-ES',{maximumFractionDigits:2})} × 10<sup>${e}</sup>`}
+function dur(s){
+ const U=[[31557600,'años'],[86400,'días'],[3600,'horas'],[60,'minutos'],[1,'segundos']];
+ if(s<1e-3)return 'menos de un milisegundo';if(s<1)return `${Math.round(s*1000)} milisegundos`;
+ const y=s/31557600;if(y>1.38e10*10)return `${sci(y/1.38e10)} veces la edad del universo`;
+ if(y>1e6)return `${sci(y)} años`;
+ const[u,n]=U.find(([u])=>s>=u);return `${(s/u).toLocaleString('es-ES',{maximumFractionDigits:1})} ${n}`;
+}
+function grow(){
+ const n=+$('n').value;$('nv').textContent=n;const c=2**n;
+ $('combos').innerHTML=`${sci(c)} recetas posibles`;
+ $('ttime').innerHTML=`Probarlas todas: <b>${dur(c/1e9)}</b>.`;
+ const v=Math.round(3*4.3*n);$('vlab').textContent=`${v.toLocaleString('es-ES')} pasos`;$('slab').innerHTML=`${sci(c)} recetas`;
+ $('vbar').style.width=Math.max(1,Math.log10(v)/31*100)+'%';$('sbar').style.width=(Math.log10(c)/31*100)+'%';
+}
+$('n').addEventListener('input',grow);
+
+/* reto */
+const POOL=[['M','manzana','#e0263b'],['P','pera','#8cc63f'],['L','plátano','#f5c518'],['F','fresa','#e11d48'],['K','kiwi','#6b8e23'],['G','mango','#ff9f1c'],['U','uva','#7b2cbf'],['C','cereza','#9d0208'],['N','piña','#e9c46a'],['Q','melocotón','#f4a261'],['A','arándano','#3a0ca3'],['O','coco','#8d6e63']];
+function gen(){
+ const n=Math.min(12,Math.max(4,+$('rn').value||7)),m=Math.min(60,Math.max(3,+$('rm').value||24));
+ st.rn=n;st.rm=m;st.R=[];
+ for(let j=0;j<m;j++){const ids=[];while(ids.length<3){const x=Math.floor(Math.random()*n);if(!ids.includes(x))ids.push(x)}st.R.push(ids.map(x=>[x,Math.random()<.5?1:0]))}
+ st.RS=Array(n).fill(false);$('rmsg').textContent='';render();
+}
+const nm=x=>POOL[x][1];
+const phrase=c=>{const[a,b,z]=c;const cond=l=>(l[1]?'no lleva ':'lleva ')+nm(l[0]);const want=l=>(l[1]?'que lleve ':'que no lleve ')+nm(l[0]);return `Si ${cond(a)} y ${cond(b)}, ${want(z)}.`};
+const rsat=(c,a)=>c.some(([x,s])=>a[x]===!!s);
+function drawReto(){
+ if(!st.R)return;const n=st.rn;
+ $('rchips').innerHTML=POOL.slice(0,n).map(([v,name,col],x)=>`<button id="r-${v}" data-x="${x}" aria-pressed="${st.RS[x]}"><span class="dot" style="background:${col}"></span>${name} <span class="mono">${v}=${st.RS[x]?1:0}</span></button>`).join('');
+ const ok=st.R.map(c=>rsat(c,st.RS)),k=ok.filter(Boolean).length;
+ $('rscore').innerHTML=k===st.R.length?`<span class="ok">¡Todos contentos! (${k} de ${k})</span>`:`${k} de ${st.R.length} clientes contentos`;
+ $('rlist').innerHTML=st.R.map((c,j)=>`<div class="rc ${ok[j]?'':'n'}">Cliente ${j+1}: ${phrase(c)}<div class="cl3">${c.map(([x,s])=>(s?'':'¬')+POOL[x][0]).join(' ∨ ')}</div></div>`).join('');
+ $('rlist').classList.toggle('showc',st.showc);$('showc').setAttribute('aria-pressed',st.showc);$('showc').textContent=st.showc?'Ocultar cláusulas':'Mostrar cláusulas';
+}
+$('solve').addEventListener('click',()=>{
+ const n=st.rn,N=2**n;let first=-1,count=0;
+ for(let k=0;k<N;k++){const a=Array.from({length:n},(_,j)=>!!(k>>j&1));if(st.R.every(c=>rsat(c,a))){count++;if(first<0)first=k}}
+ if(first<0){$('rmsg').innerHTML=`<span class="bad">Ninguna de las ${N.toLocaleString('es-ES')} recetas contenta a todos: la fórmula es insatisfacible.</span> Para saberlo hubo que probarlas todas.`;return}
+ st.RS=Array.from({length:n},(_,j)=>!!(first>>j&1));
+ $('rmsg').innerHTML=`La receta válida apareció en el intento ${(first+1).toLocaleString('es-ES')} de ${N.toLocaleString('es-ES')}. En total hay ${count.toLocaleString('es-ES')} recetas que contentan a todos. Ya está puesta arriba: compruébala cliente a cliente.`;
+ render();
+});
+$('gen').addEventListener('click',gen);
+$('showc').addEventListener('click',()=>{st.showc=!st.showc;drawReto()});
+
+/* tableau */
+const Vr=x=>({t:'v',x}),Ng=a=>({t:'n',a}),An=(...xs)=>({t:'a',xs}),Or=(...xs)=>({t:'o',xs}),Im=(a,b)=>({t:'i',a,b});
+const [vM,vP,vL,vF]=ORDER.map(Vr);
+const PAIRS=[[vM,vP,'Carla'],[vP,vL,'David'],[vL,vM,'Eva']];
+const TV=[
+ {id:'imp',lab:'→  si… entonces',mk:(x,y)=>Im(An(x,y),vF)},
+ {id:'or',lab:'«o» = ∨',mk:(x,y)=>Or(An(x,y),vF)},
+ {id:'and',lab:'«o» = ∧',mk:(x,y)=>An(An(x,y),vF)}
+];
+function fs(f){
+ const p=(g,bad)=>bad.includes(g.t)?`(${fs(g)})`:fs(g);
+ if(f.t==='v')return f.x;
+ if(f.t==='n')return '¬'+p(f.a,['a','o','i']);
+ if(f.t==='a')return f.xs.map(g=>p(g,['a','o','i'])).join(' ∧ ');
+ if(f.t==='o')return f.xs.map(g=>p(g,['a','o','i'])).join(' ∨ ');
+ return `${p(f.a,['i'])} → ${p(f.b,['i'])}`;
+}
+const ev=(f,a)=>f.t==='v'?a[f.x]:f.t==='n'?!ev(f.a,a):f.t==='a'?f.xs.every(g=>ev(g,a)):f.t==='o'?f.xs.some(g=>ev(g,a)):(!ev(f.a,a)||ev(f.b,a));
+const isLit=f=>f.t==='v'||(f.t==='n'&&f.a.t==='v');
+const lkey=f=>f.t==='v'?f.x:'¬'+f.a.x;
+const neg=k=>k[0]==='¬'?k.slice(1):'¬'+k;
+function rule(f){
+ if(f.t==='a')return['α','∧',f.xs];
+ if(f.t==='o')return['β','∨',f.xs];
+ if(f.t==='i')return['β','→',[Ng(f.a),f.b]];
+ const g=f.a;
+ if(g.t==='n')return['α','¬¬',[g.a]];
+ if(g.t==='o')return['α','¬∨',g.xs.map(Ng)];
+ if(g.t==='a')return['β','¬∧',g.xs.map(Ng)];
+ return['α','¬→',[g.a,Ng(g.b)]];
+}
+function tset(){
+ const v=TV.find(t=>t.id===st.tv)||TV[0];
+ const L=[{who:'Ana',f:Or(vM,vP,vL)},{who:'Bruno',f:Ng(An(vM,vP,vL))},...PAIRS.map(([x,y,w])=>({who:w,f:v.mk(x,y)}))];
+ if(st.tnoF)L.push({who:'Fidel',f:Ng(vF)});
+ return L;
+}
+function buildTableau(){
+ const L=tset();let seq=0,lab=0,found=false;const stop=st.tstop;
+ const root={lines:[],kids:[],st:null};
+ const br={lits:new Set(),todo:[]};
+ const add=(b,f,n)=>{if(isLit(f))b.lits.add(lkey(f));else b.todo.push({f,n})};
+ L.forEach(e=>{const n=++lab;root.lines.push({n,f:e.f,r:e.who,seq:0});add(br,e.f,n)});
+ function go(b,node){
+  for(;;){
+   const c=[...b.lits].find(k=>b.lits.has(neg(k)));
+   if(c){node.st='x';node.why=`${c.replace('¬','')} y ¬${c.replace('¬','')}`;node.end=++seq;return}
+   let i=b.todo.findIndex(e=>rule(e.f)[0]==='α');
+   if(i>=0){const e=b.todo.splice(i,1)[0],[,r,ps]=rule(e.f);
+    ps.forEach(p=>{const n=++lab;node.lines.push({n,f:p,r:`α${r} de ${e.n}`,seq:++seq});add(b,p,n)});continue}
+   if(!b.todo.length){node.st='o';found=true;node.model=Object.fromEntries(ORDER.map(v=>[v,b.lits.has(v)?1:b.lits.has('¬'+v)?0:null]));node.end=++seq;return}
+   let best=0,bs=-1;
+   b.todo.forEach((e,j)=>{const ps=rule(e.f)[2];const s=ps.filter(p=>isLit(p)&&b.lits.has(neg(lkey(p)))).length*10-ps.length;if(s>bs){bs=s;best=j}});
+   const e=b.todo.splice(best,1)[0],[,r,ps]=rule(e.f);
+   node.kids=ps.map(()=>({lines:[],kids:[],st:null}));
+   ps.forEach((p,j)=>{const k=node.kids[j];
+    if(stop&&found){k.st='skip';k.lines.push({n:'',f:p,r:'',seq:++seq,skip:true});k.end=seq;return}
+    const n=++lab;const b2={lits:new Set(b.lits),todo:b.todo.slice()};
+    k.lines.push({n,f:p,r:`β${r} de ${e.n}`,seq:++seq});add(b2,p,n);go(b2,k)});
+   return;
+  }
+ }
+ go(br,root);
+ return{root,total:seq};
+}
+let TB=null;
+function drawTree(){
+ const s=st.tstep;
+ const nd=n=>{const vis=n.lines.some(l=>l.seq<=s);if(!vis)return '';
+  const done=n.end!=null&&n.end<=s;
+  const cls=done?(n.st==='x'?'x':n.st==='o'?'o':n.st==='skip'?'skip':''):'';
+  const lines=n.lines.map(l=>`<div class="${l.seq<=s?'':'hid'}">${l.skip?'⋯ '+fs(l.f):`${l.n}. ${fs(l.f)}<span class="r">${l.r}</span>`}</div>`).join('');
+  let end='';
+  if(done&&n.st==='x')end=`<div class="end bad">✗ cerrada: ${n.why}</div>`;
+  if(done&&n.st==='o'){const m=ORDER.map(v=>`${v}=${n.model[v]==null?'?':n.model[v]}`).join(' ');end=`<div class="end ok">○ abierta: ${m}</div><button class="usem" data-m='${JSON.stringify(n.model)}' style="margin-top:4px;min-height:36px;font-size:14px">Probar en la tarta</button>`}
+  if(done&&n.st==='skip')end=`<div class="end" style="color:var(--soft)">sin explorar</div>`;
+  const kids=n.kids.map(nd).join('');
+  return `<div class="tn ${cls}"><div class="box">${lines}</div>${end}${kids?`<div class="kids">${kids}</div>`:''}</div>`};
+ $('tree').innerHTML=nd(TB.root);
+ const fin=s>=TB.total;
+ const leaves=[];const walk=n=>{if(!n.kids.length)leaves.push(n);n.kids.forEach(walk)};walk(TB.root);
+ const op=leaves.filter(n=>n.st==='o').length,cl=leaves.filter(n=>n.st==='x').length;
+ $('tinfo').textContent=fin?(op?`Tableau terminado: ${op} rama${op>1?'s':''} abierta${op>1?'s':''}, ${cl} cerrada${cl!==1?'s':''}. El conjunto es satisfacible; cada rama abierta da una tarta válida («?» = da igual).`:`Tableau terminado: ${cl>1?`las ${cl} ramas están cerradas`:'la única rama está cerrada'}. El conjunto es insatisfacible: ninguna tarta contenta a todos.`):`Paso ${s} de ${TB.total}.`;
+ $('tstep').disabled=fin;
+}
+function drawTab(){
+ $('tvar').innerHTML=TV.map(t=>`<button id="tv-${t.id}" data-tv="${t.id}" aria-pressed="${st.tv===t.id}">${t.lab}</button>`).join('');
+ $('tset').innerHTML=tset().map((e,i)=>`<div>${i+1}. ${fs(e.f)} <small>${e.who}</small></div>`).join('');
+ $('tnoF').checked=st.tnoF;$('tstop').checked=st.tstop;
+ TB=buildTableau();if(st.tstep>TB.total)st.tstep=TB.total;drawTree();
+}
+function resetTab(){st.tstep=0;$('tans').className='res';drawTab();snap()}
+$('tvar').addEventListener('click',e=>{const b=e.target.closest('[data-tv]');if(!b)return;st.tv=b.dataset.tv;resetTab()});
+$('tnoF').addEventListener('change',e=>{st.tnoF=e.target.checked;resetTab()});
+$('tstop').addEventListener('change',e=>{st.tstop=e.target.checked;st.tstep=0;drawTab();snap()});
+$('tstep').addEventListener('click',()=>{st.tstep=Math.min(TB.total,st.tstep+1);drawTree();snap()});
+$('tall').addEventListener('click',()=>{st.tstep=TB.total;drawTree();snap()});
+$('treset').addEventListener('click',()=>{st.tstep=0;drawTree();snap()});
+function answer(yes){
+ const L=tset();let n=0;for(let k=0;k<16;k++){const a=assign(k);if(L.every(e=>ev(e.f,a)))n++}
+ const r=$('tans'),ok=(n>0)===yes;
+ r.className='res '+(ok?'y':'n');
+ r.textContent=(ok?'¡Bien! ':'No. ')+(n?`Es satisfacible: ${n} de las 16 tartas contentan a todos.`:'Es insatisfacible: ninguna de las 16 tartas contenta a todos.')+' Compruébalo con el tableau.';
+}
+$('tyes').addEventListener('click',()=>answer(true));$('tno').addEventListener('click',()=>answer(false));
+$('tree').addEventListener('click',e=>{const b=e.target.closest('.usem');if(!b)return;const m=JSON.parse(b.dataset.m);ORDER.forEach(v=>st.S[v]=m[v]===1);render();$('hero').scrollIntoView({behavior:'smooth'})});
+
+/* eventos */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.v){st.S[b.dataset.v]=!st.S[b.dataset.v];render()}
+ else if(b.dataset.x!==undefined){st.RS[+b.dataset.x]=!st.RS[+b.dataset.x];drawReto();snap()}
+ else if(b.dataset.k){const inp=$('in'+b.dataset.i),s=inp.selectionStart??inp.value.length,t=inp.selectionEnd??s;inp.value=inp.value.slice(0,s)+b.dataset.k+inp.value.slice(t);inp.focus();inp.setSelectionRange(s+b.dataset.k.length,s+b.dataset.k.length);st.ans[b.dataset.i]=inp.value;snap()}
+ else if(b.dataset.chk){check(+b.dataset.chk)}
+ else if(b.dataset.sol){const i=b.dataset.sol,on=$('sol'+i).classList.toggle('on');b.setAttribute('aria-expanded',on);b.textContent=on?'Ocultar solución':'Ver solución';st.open[i]=on;snap()}
+});
+document.addEventListener('input',e=>{const m=/^in(\d)$/.exec(e.target.id);if(m){st.ans[m[1]]=e.target.value;$('res'+m[1]).className='res';snap()}});
+document.addEventListener('keydown',e=>{const m=/^in(\d)$/.exec(e.target.id);if(m&&e.key==='Enter')check(+m[1])});
+
+const snap=()=>hot?.snapshot?.(()=>st);
+function render(){drawCake();drawClients();drawFormula();markRow();drawReto();snap()}
+function start(d){
+ if(d&&d.S)st=Object.assign(st,d);
+ Object.entries(st.ans).forEach(([i,v])=>{const el=$('in'+i);if(el)el.value=v});
+ Object.entries(st.open).forEach(([i,on])=>{if(on){$('sol'+i).classList.add('on');const b=document.querySelector(`[data-sol="${i}"]`);b.textContent='Ocultar solución';b.setAttribute('aria-expanded','true')}});
+ $('rn').value=st.rn;$('rm').value=st.rm;
+ grow();if(!st.R)gen();else render();drawTab();
+}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
