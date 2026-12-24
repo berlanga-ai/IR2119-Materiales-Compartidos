@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Del mundo real al grid world</title>
+<meta name="claude:search" content="Simulador de un robot real con cuatro sensores de distancia y dos motores que se mueve por una habitación en 3D que se puede girar, con estantería, sofá, planta y pelota. Encima se dibuja la rejilla abstracta con la que el agente razona: ocupación de cada celda, lo que el agente sabe y su posición creída frente a la real. Permite cambiar el tamaño de celda, el umbral de ocupación y el ruido de sensores y motores.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0f0d,#e8f3ee);--mute:light-dark(#5b6560,#93a89e);--line:light-dark(#dfe5e2,#1c3a2c);--card:light-dark(#f5f8f6,#0a2118);--em:#00a86b;--pink:#ffd6e0;--red:#e5484d;--amb:#f5a524}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--em);color:#04140d}
+header .in{max-width:1400px;margin:0 auto;padding:14px 16px;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(26px,3vw,36px)}
+header p{margin:0;font-size:15px}
+</style>
+<header><div class="in">
+  <h1>Del mundo real al grid world</h1>
+  <p>Robot con 4 sensores y 2 motores (diapositiva 35) y la rejilla con la que razona (diapositiva 36)</p>
+</div></header>
+
+<style>
+main,.band{max-width:1400px;margin:0 auto;padding:16px 16px 0;display:grid;gap:16px;align-items:start}
+main{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}
+@media(max-width:940px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font-size:19px;margin-bottom:10px}
+.hud{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 8px;font-size:14px;color:var(--mute)}
+.hud b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.hud .warn b{color:var(--red)}
+#stage{position:relative;width:100%;height:clamp(280px,min(56vh,85vw),620px);border-radius:10px;overflow:hidden;background:light-dark(#d3e6de,#0b2a1e);touch-action:pan-y;cursor:grab}
+#stage:active{cursor:grabbing}
+#stage canvas{display:block;position:absolute;inset:0}
+.lab{position:absolute;left:0;top:0;padding:1px 7px;border-radius:9px;background:#04140de0;color:#ffd6e0;font:600 13px/1.5 "JetBrains Mono",monospace;white-space:nowrap;pointer-events:none}
+.rot{position:absolute;bottom:12px;z-index:2;width:56px;height:56px;border-radius:50%;border:0;background:var(--bg);box-shadow:0 2px 8px #0004;font-size:28px;line-height:1;padding:0}
+#fail{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.bar>span{font-size:14px;color:var(--mute);margin-right:2px}
+.bar button{min-height:40px;min-width:44px;padding:4px 12px;border-radius:20px;border:1px solid var(--line);background:var(--bg);font-size:15px}
+.bar button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acts{display:grid;grid-template-columns:auto minmax(0,190px) minmax(0,1fr);gap:18px;align-items:center;margin:12px 0;padding-bottom:12px;border-bottom:1px solid var(--line)}
+@media(max-width:620px){.acts{grid-template-columns:auto minmax(0,1fr)}.acts .mot{grid-column:1/-1}}
+.dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:3px;margin:6px}
+.dpad button{border:1px solid var(--line);background:var(--bg);border-radius:10px;font-size:20px;padding:0}
+.dpad button.hit{background:var(--em);color:#04140d}
+.btns{display:grid;gap:8px}
+.btns button,.send{min-height:44px;border-radius:22px;border:1px solid var(--ink);background:var(--bg);font-weight:600;padding:4px 12px}
+.btns .go{background:var(--em);border-color:var(--em);color:#04140d}
+.motor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:8px}
+.motor label{font-size:14px;color:var(--mute);display:grid;gap:2px}
+.motor input{min-height:44px;font-size:16px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+th{font-weight:600;font-size:14px;background:var(--bg)}
+td{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--mute);margin:0}
+.note.bad{color:var(--red);font-weight:600}
+</style>
+<main>
+<section class="card" aria-label="Mundo real">
+  <div class="hud">
+    <span>Tiempo simulado <b id="hT">0,0 s</b></span>
+    <span>Recorrido <b id="hD">0 cm</b></span>
+    <span>Choques <b id="hB">0</b></span>
+    <span id="hErrW">Error de localización <b id="hE">0,0 cm</b></span>
+    <span>Celdas conocidas <b id="hM">0 %</b></span>
+  </div>
+  <div id="stage" role="group" aria-label="Habitación en 3D con el robot, los muebles y la rejilla del agente">
+    <button class="rot" style="left:12px" data-c="l" aria-label="Girar la escena a la izquierda">⟲</button><button class="rot" style="right:12px" data-c="r" aria-label="Girar la escena a la derecha">⟳</button>
+    <div id="fail">No se ha podido cargar la vista 3D. Hace falta conexión a internet y un navegador con WebGL.</div>
+  </div>
+  <div class="acts">
+    <div class="dpad" id="dpad" role="group" aria-label="Acciones del agente">
+      <span></span><button data-a="up" aria-label="up" title="up">↑</button><span></span>
+      <button data-a="left" aria-label="left" title="left">←</button><span></span><button data-a="right" aria-label="right" title="right">→</button>
+      <span></span><button data-a="down" aria-label="down" title="down">↓</button><span></span>
+    </div>
+    <div class="btns">
+      <button id="bAuto" class="go">▶ Automático</button>
+      <button id="bStep">Un paso</button>
+      <button id="bReset">Reiniciar</button>
+    </div>
+    <div class="mot">
+      <table><thead><tr><th>motor1 ↕</th><th>motor2 ↔</th><th>a 2 cm/s</th></tr></thead>
+      <tbody><tr><td id="m1">0</td><td id="m2">0</td><td id="mt">0,0 s</td></tr></tbody></table>
+      <div class="motor">
+        <label>motor1 (cm)<input id="in1" type="number" step="1" value="10"></label>
+        <label>motor2 (cm)<input id="in2" type="number" step="1" value="0"></label>
+        <button class="send" id="bSend">Enviar</button>
+      </div>
+    </div>
+  </div>
+  <div class="bar" role="group" aria-label="Cámara">
+    <span>Cámara</span>
+    <button data-c="u">Subir</button><button data-c="d">Bajar</button>
+    <button data-c="in" aria-label="Acercar">+</button><button data-c="out" aria-label="Alejar">−</button>
+    <button data-c="persp">Inicial</button><button data-c="top">Cenital</button><button data-c="follow" id="bFollow">Seguir al robot</button>
+  </div>
+  <div class="bar" role="group" aria-label="Capas">
+    <span>Capas</span>
+    <button class="on" data-o="grid">Rejilla</button>
+    <button class="on" data-o="know">Lo que sabe el agente</button>
+    <button data-o="occ">Ocupación real</button>
+    <button class="on" data-o="rays">Sensores</button>
+    <button data-o="fog">Niebla</button>
+    <button data-o="lift">Elevar rejilla</button>
+  </div>
+</section>
+
+<style>
+.side{display:grid;gap:16px;align-content:start}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 212px;gap:10px;align-items:center;margin-bottom:8px}
+.row label{font-size:15px}
+.seg{display:flex;gap:4px}
+.seg button{flex:1 1 0;min-height:40px;padding:4px 0;border:1px solid var(--line);background:var(--bg);border-radius:8px;font-size:15px}
+.seg button.on{background:var(--em);border-color:var(--em);color:#04140d}
+#av{width:100%;max-width:400px;height:auto;aspect-ratio:1;display:block;border-radius:6px;margin:0 auto 8px}
+</style>
+<div class="side">
+  <section class="card" aria-label="Ajustes del entorno">
+    <h2>Ajustes del entorno</h2>
+    <div class="row"><label>Celda (cm)</label><div class="seg" id="sCell"><button data-v="10">10</button><button data-v="20" class="on">20</button><button data-v="25">25</button><button data-v="40">40</button></div></div>
+    <div class="row"><label>Umbral de ocupación</label><div class="seg" id="sThr"><button data-v=".1">10 %</button><button data-v=".3" class="on">30 %</button><button data-v=".6">60 %</button></div></div>
+    <div class="row"><label>Ruido en motores</label><div class="seg" id="sMn"><button data-v="0" class="on">No</button><button data-v="1">Sí</button></div></div>
+    <div class="row"><label>Ruido en sensores</label><div class="seg" id="sSn"><button data-v="0">No</button><button data-v="1" class="on">Sí</button></div></div>
+    <div class="row" style="margin:0"><label>Velocidad</label><div class="seg" id="sWarp"><button data-v="1">×1</button><button data-v="10" class="on">×10</button><button data-v="50">×50</button></div></div>
+  </section>
+  <section class="card" aria-label="Vista del agente">
+    <h2>Lo que ve el agente</h2>
+    <canvas id="av" width="400" height="400" aria-label="Rejilla del agente"></canvas>
+    <p class="note" id="mis"></p>
+  </section>
+</div>
+</main>
+
+<style>
+.band{grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:28px}
+@media(max-width:940px){.band{grid-template-columns:minmax(0,1fr)}}
+.barc{height:6px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden}
+.barc i{display:block;height:100%;background:var(--em)}
+.perc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-top:10px}
+.vis{display:grid;grid-template-columns:repeat(3,38px);gap:3px}
+.vis span{height:38px;display:grid;place-items:center;font:600 16px "JetBrains Mono",monospace;border-radius:4px}
+.v1{background:#fff;color:#000;border:1px solid #bbb}.v0{background:#111;color:#fff}.vA{background:var(--em);color:#04140d}
+#log{margin:0;font:13px/1.55 "JetBrains Mono",ui-monospace,monospace;background:#04140d;color:#cfe9dc;border-radius:10px;padding:12px;height:230px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#log .k{color:#7fe0b4}#log .f{color:#ff9aa0}#log .c{color:#8aa79a}
+.band ul{margin:0;padding-left:18px;font-size:15px}.band li{margin-bottom:6px}
+</style>
+<section class="band">
+  <div class="card">
+    <h2>Sensores (cm)</h2>
+    <table><thead><tr><th>s1 ↑</th><th>s2 →</th><th>s3 ↓</th><th>s4 ←</th></tr></thead><tbody><tr id="sens"></tr></tbody></table>
+    <div class="perc"><div class="vis" id="vis"></div>
+    <p class="note">Una vecina es libre (1) si su sensor mide al menos <b id="thrTxt"></b> (0,75 × celda). Con 4 sensores no se ven las diagonales.</p></div>
+  </div>
+  <div class="card"><h2>Traza del simulador</h2><pre id="log"></pre></div>
+  <div class="card">
+    <h2>Cómo leer la escena</h2>
+    <ul>
+      <li>Habitación de 200 × 200 cm; robot de 16 cm de diámetro.</li>
+      <li>El marco verde es la celda donde el agente cree estar. Los bloques rojos son las celdas que considera bloqueadas.</li>
+      <li>«Ocupación real» marca en gris las celdas cubiertas por encima del umbral, las conozca o no el agente.</li>
+      <li>Las acciones siguen los ejes de la rejilla, no los de la cámara: los rótulos up, down, left y right alrededor de la habitación indican hacia dónde va cada una. Teclado: flechas o WASD para las acciones; Q y E giran la cámara.</li>
+      <li>Con celdas de 10 cm el robot (16 cm) no cabe en una sola celda: una vecina «libre» puede no ser transitable y aumentan los choques.</li>
+      <li>También puedes arrastrar la escena para girarla.</li>
+    </ul>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), av=$('av'), ga=av.getContext('2d');
+const ROOM=200, R=8, SPEED=2, MAXR=150;
+const DIR={up:[-1,0],right:[0,1],down:[1,0],left:[0,-1]}, ORDER=['up','right','down','left'], ARW={up:'↑',right:'→',down:'↓',left:'←'};
+const OBS=[
+  {id:'shelf',poly:[[62,0],[80,0],[80,58],[62,58]]},
+  {id:'sofa',poly:[[123,62],[158,62],[158,117],[141,117],[141,80],[123,80]]},
+  {id:'plant',circ:[28,172,10]},
+  {id:'ball',circ:[104,152,5]}];
+let cfg={cell:20,thr:.3,mn:0,sn:1,warp:10,grid:1,occ:0,know:1,rays:1,fog:0,lift:0};
+let n,occ,known,bumped,belief,real,readings=[0,0,0,0],vision=null,motion=null,auto=false,simT=0,dist=0,bumps=0,logLines=[],dirty=true,view=null;
+
+// ---------- geometry ----------
+function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[xi,yi]=p[i],[xj,yj]=p[j];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function solid(x,y){if(x<0||y<0||x>ROOM||y>ROOM)return true;for(const o of OBS){if(o.poly&&inPoly(x,y,o.poly))return true;if(o.circ&&Math.hypot(x-o.circ[0],y-o.circ[1])<o.circ[2])return true}return false}
+function segD(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(px-a[0]-t*dx,py-a[1]-t*dy)}
+function hits(x,y){
+  if(x<R||y<R||x>ROOM-R||y>ROOM-R)return true;
+  for(const o of OBS){if(o.circ){if(Math.hypot(x-o.circ[0],y-o.circ[1])<R+o.circ[2])return true}
+    else{if(inPoly(x,y,o.poly))return true;const p=o.poly;for(let i=0;i<p.length;i++)if(segD(x,y,p[i],p[(i+1)%p.length])<R)return true}}
+  return false}
+function ray(x,y,dx,dy){for(let d=0;d<=MAXR+R;d+=.25)if(solid(x+dx*d,y+dy*d))return Math.max(0,d-R);return MAXR}
+const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random());
+
+
+// ---------- abstraction ----------
+function computeOcc(){
+  n=ROOM/cfg.cell;occ=[];
+  for(let r=0;r<n;r++){occ.push([]);for(let c=0;c<n;c++){let h=0;const S=10;
+    for(let i=0;i<S;i++)for(let j=0;j<S;j++)if(solid(c*cfg.cell+(j+.5)*cfg.cell/S,r*cfg.cell+(i+.5)*cfg.cell/S))h++;
+    occ[r].push(h/(S*S))}}
+}
+const inside=(r,c)=>r>=0&&c>=0&&r<n&&c<n;
+const centreOf=([r,c])=>[c*cfg.cell+cfg.cell/2,r*cfg.cell+cfg.cell/2];
+const cellOf=(x,y)=>[Math.min(n-1,Math.max(0,Math.floor(y/cfg.cell))),Math.min(n-1,Math.max(0,Math.floor(x/cfg.cell)))];
+const fmt=(v,d=1)=>v.toFixed(d).replace('.',',');
+const sg=v=>(v>0?'+':'')+String(v).replace('.',',');
+function log(h){logLines.push(h);if(logLines.length>60)logLines.shift();$('log').innerHTML=logLines.join('\n');$('log').scrollTop=1e6}
+function setAuto(v){auto=v;$('bAuto').textContent=v?'■ Parar':'▶ Automático'}
+function reset(){
+  setAuto(false);motion=null;computeOcc();
+  let st=cellOf(90,130);const q=[st],seen=new Set([st+'']);
+  while(q.length){const c=q.shift(),p=centreOf(c);if(!hits(p[0],p[1])){st=c;break}
+    for(const d of Object.values(DIR)){const m=[c[0]+d[0],c[1]+d[1]];if(inside(...m)&&!seen.has(m+'')){seen.add(m+'');q.push(m)}}}
+  belief=st;const p=centreOf(st);real={x:p[0],y:p[1]};
+  known=Array.from({length:n},()=>Array(n).fill(-1));bumped=new Set();
+  simT=0;dist=0;bumps=0;logLines=[];$('m1').textContent=$('m2').textContent='0';$('mt').textContent='0,0 s';
+  $('thrTxt').textContent=fmt(cfg.cell*.75)+' cm';
+  if(view)view.clearTrail();
+  log('<span class="c"># celda '+cfg.cell+' cm · rejilla '+n+'×'+n+'</span>');
+  sense();
+}
+// ---------- sensors ----------
+function sense(){
+  readings=[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>{let v=ray(real.x,real.y,dx,dy);if(cfg.sn)v+=gauss()*.4;return Math.max(0,Math.min(MAXR,Math.round(v*10)/10))});
+  vision={};ORDER.forEach((a,i)=>{const r=belief[0]+DIR[a][0],c=belief[1]+DIR[a][1];
+    // una celda donde ya saltó el parachoques sigue bloqueada aunque el sensor no vea nada
+    const v=!inside(r,c)||bumped.has(r+','+c)?0:(readings[i]>=cfg.cell*.75?1:0);vision[a]=v;if(inside(r,c))known[r][c]=v});
+  known[belief[0]][belief[1]]=1;
+  log('<span class="k">get_percepts</span> → ['+readings.map(v=>fmt(v)).join(' | ')+']');
+  log('  vision = {'+ORDER.map(a=>ARW[a]+':'+vision[a]).join(', ')+'}');
+  ui();
+}
+// ---------- actuators ----------
+function motors(m1,m2,done,fast){
+  const dx=m2,dy=-m1,L=Math.hypot(dx,dy);
+  $('m1').textContent=sg(m1);$('m2').textContent=sg(m2);$('mt').textContent=fmt(L/SPEED)+' s';
+  if(!L){done(false);return}
+  motion={from:{x:real.x,y:real.y},ux:dx/L,uy:dy/L,len:L*(cfg.mn?1+gauss()*.03:1),drift:cfg.mn?gauss()*.5*L/20:0,done,d:0,bump:false,fast};
+}
+function stepMotion(dt){
+  const m=motion;let adv=SPEED*cfg.warp*(m.fast?3:1)*dt;
+  while(adv>1e-9&&m.d<m.len){const inc=Math.min(.5,adv,m.len-m.d),d=m.d+inc,f=d/m.len;
+    const x=m.from.x+m.ux*d-m.uy*m.drift*f,y=m.from.y+m.uy*d+m.ux*m.drift*f;
+    if(hits(x,y)){m.bump=true;break}
+    dist+=Math.hypot(x-real.x,y-real.y);simT+=inc/SPEED;real={x,y};m.d=d;adv-=inc}
+  if(m.bump||m.d>=m.len-1e-9){motion=null;m.done(m.bump)}
+}
+function act(a){
+  if(motion)return;
+  const d=DIR[a],t=[belief[0]+d[0],belief[1]+d[1]],m1=-d[0]*cfg.cell||0,m2=d[1]*cfg.cell||0,start={x:real.x,y:real.y};
+  const b=document.querySelector('[data-a="'+a+'"]');b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),180);
+  log('<span class="k">do_action("'+a+'")</span> → motor1='+sg(m1)+', motor2='+sg(m2));
+  motors(m1,m2,bump=>{
+    if(bump){bumps++;if(inside(...t)){known[t[0]][t[1]]=0;bumped.add(t+'')}
+      log('  <span class="f">parachoques: do_action → False</span>, retrocede');
+      motors(Math.round((real.y-start.y)*10)/10,Math.round((start.x-real.x)*10)/10,()=>sense(),true)}
+    else{belief=t;log('  do_action → True');sense()}
+  });
+}
+function sendMotors(){
+  if(motion)return;setAuto(false);
+  const lim=v=>Math.max(-200,Math.min(200,+v||0)),m1=lim($('in1').value),m2=lim($('in2').value);
+  log('<span class="c"># orden directa</span> motor1='+sg(m1)+', motor2='+sg(m2));
+  motors(m1,m2,bump=>{if(bump){bumps++;log('  <span class="f">parachoques</span>')}belief=cellOf(real.x,real.y);sense()});
+}
+// ---------- agent policy: nearest frontier in its own grid ----------
+function nextAction(){
+  const k=p=>p[0]+','+p[1],prev={},q=[belief];prev[k(belief)]=null;
+  while(q.length){const p=q.shift();
+    const front=ORDER.some(a=>{const r=p[0]+DIR[a][0],c=p[1]+DIR[a][1];return r>=0&&c>=0&&r<n&&c<n&&known[r][c]===-1});
+    if(front&&k(p)!==k(belief)){let x=p;while(k(prev[k(x)])!==k(belief))x=prev[k(x)];return ORDER.find(a=>belief[0]+DIR[a][0]===x[0]&&belief[1]+DIR[a][1]===x[1])}
+    for(const a of ORDER){const m=[p[0]+DIR[a][0],p[1]+DIR[a][1]];if(m[0]>=0&&m[1]>=0&&m[0]<n&&m[1]<n&&known[m[0]][m[1]]===1&&!(k(m)in prev)){prev[k(m)]=p;q.push(m)}}}
+  return null;
+}
+
+
+function autoStep(){const a=nextAction();if(a)act(a);else{setAuto(false);log('<span class="c"># no quedan celdas alcanzables por explorar</span>')}}
+
+function drawAgent(){
+  const W=av.width,s=W/n;ga.fillStyle='#fff';ga.fillRect(0,0,W,W);
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const x=c*s,y=r*s,k=known[r][c];
+    if(k===0){ga.fillStyle='#111';ga.fillRect(x,y,s,s)}
+    else if(k===-1){ga.fillStyle='#e9ecea';ga.fillRect(x,y,s,s);ga.strokeStyle='#d3d8d5';ga.lineWidth=1;ga.beginPath();for(let q=-s;q<s;q+=8){ga.moveTo(x+Math.max(0,q),y+Math.max(0,-q));ga.lineTo(x+Math.min(s,q+s),y+Math.min(s,s-q))}ga.stroke()}}
+  if(vision)ORDER.forEach(a=>{const r=belief[0]+DIR[a][0],c=belief[1]+DIR[a][1];if(r<0||c<0||r>=n||c>=n||!vision[a])return;
+    ga.fillStyle='#eef0ef';ga.fillRect(c*s,r*s,s,s);ga.fillStyle='#333';ga.font=Math.round(s*.45)+'px system-ui';ga.textAlign='center';ga.textBaseline='middle';ga.fillText(ARW[a],c*s+s/2,r*s+s/2)});
+  ga.strokeStyle='#a9b0ac';ga.lineWidth=1;ga.beginPath();for(let i=0;i<=n;i++){ga.moveTo(i*s+.5,0);ga.lineTo(i*s+.5,W);ga.moveTo(0,i*s+.5);ga.lineTo(W,i*s+.5)}ga.stroke();
+  const cx=belief[1]*s+s/2,cy=belief[0]*s+s/2,rr=s*.32;
+  ga.fillStyle='#ffcc33';ga.beginPath();ga.arc(cx,cy,rr,0,7);ga.fill();ga.strokeStyle='#8a6a00';ga.lineWidth=Math.max(1,s/30);ga.stroke();
+  ga.fillStyle='#3a2a00';ga.beginPath();ga.arc(cx-rr*.35,cy-rr*.2,rr*.11,0,7);ga.arc(cx+rr*.35,cy-rr*.2,rr*.11,0,7);ga.fill();
+  ga.beginPath();ga.arc(cx,cy+rr*.05,rr*.5,.2*Math.PI,.8*Math.PI);ga.stroke();
+  const rc=cellOf(real.x,real.y);if(rc+''!==belief+''){ga.strokeStyle='#e5484d';ga.lineWidth=3;ga.setLineDash([6,4]);ga.strokeRect(rc[1]*s+2,rc[0]*s+2,s-4,s-4);ga.setLineDash([])}
+}
+
+function ui(){
+  $('sens').innerHTML=readings.map(v=>'<td>'+fmt(v)+'<div class="barc"><i style="width:'+(v/MAXR*100).toFixed(1)+'%"></i></div></td>').join('');
+  const cell=a=>'<span class="v'+vision[a]+'">'+vision[a]+'</span>',e='<span></span>';
+  $('vis').innerHTML=e+cell('up')+e+cell('left')+'<span class="vA">A</span>'+cell('right')+e+cell('down')+e;
+  hud();drawAgent();if(view)view.state();dirty=true;
+}
+function hud(){
+  const bc=centreOf(belief),err=Math.hypot(bc[0]-real.x,bc[1]-real.y),rc=cellOf(real.x,real.y),mis=!motion&&rc+''!==belief+'';
+  $('hT').textContent=fmt(simT)+' s';$('hD').textContent=Math.round(dist)+' cm';$('hB').textContent=bumps;$('hE').textContent=motion?'en marcha':fmt(err)+' cm';
+  $('hErrW').className=!motion&&err>cfg.cell*.3?'warn':'';
+  let kc=0;known.forEach(r=>r.forEach(v=>{if(v!==-1)kc++}));$('hM').textContent=Math.round(kc/(n*n)*100)+' %';
+  $('mis').textContent=mis?'El robot está en la celda ['+rc+'], pero el agente cree estar en ['+belief+'].':'El agente cree estar en la celda ['+belief+'].';
+  $('mis').className='note'+(mis?' bad':'');
+}
+
+// ---------- 3D view ----------
+function make3D(){
+  const stage=$('stage'),T=THREE,H=62;
+  const ren=new T.WebGLRenderer({antialias:true,alpha:true});
+  ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+  ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;stage.append(ren.domElement);
+  const sc=new T.Scene(),cam=new T.PerspectiveCamera(34,1.5,5,2000);
+  // luz de ambiente: una pequeña sala con paneles claros
+  {const es=new T.Scene(),box=(c,x,y,z,w,h,d)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:c,side:T.DoubleSide}));m.position.set(x,y,z);es.add(m)};
+   box(0x9a958c,0,0,0,20,12,20);box(0xffffff,0,5.8,0,9,.1,9);box(0xdfefff,-9.8,1,0,.1,6,9);box(0x7a5a3c,0,-5.8,0,19,.1,19);
+   const pm=new T.PMREMGenerator(ren);sc.environment=pm.fromScene(es,.04).texture;pm.dispose()}
+  const sun=new T.DirectionalLight(0xfff0d8,3.1);sun.position.set(-120,230,130);sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-170,right:170,top:170,bottom:-170,near:20,far:560});sun.shadow.bias=-.0006;sun.shadow.normalBias=.5;sun.shadow.radius=4;sc.add(sun);
+  sc.add(new T.HemisphereLight(0xffffff,0x9c7a58,.55));
+  const X=x=>x-100,rnd=rng(7);
+  function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+  const mat=(c,o)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.75,envMapIntensity:.7},o));
+  function add(p,geo,m,x,y,z,o={}){const q=new T.Mesh(geo,m);q.position.set(x,y,z);q.castShadow=o.cast!==false;q.receiveShadow=true;if(o.rx)q.rotation.x=o.rx;if(o.ry)q.rotation.y=o.ry;if(o.rz)q.rotation.z=o.rz;p.add(q);return q}
+  const box=(p,m,x0,y0,z0,w,h,d,o)=>add(p,new T.BoxGeometry(w,h,d),m,x0+w/2,y0+h/2,z0+d/2,o);
+  // caja de cantos redondeados, apoyada en y0
+  function soft(p,m,x0,y0,z0,w,h,d,r=1.6){const s=new T.Shape(),b=r*.7,W=w-2*b,D=d-2*b;
+    s.moveTo(-W/2+r,-D/2);s.lineTo(W/2-r,-D/2);s.quadraticCurveTo(W/2,-D/2,W/2,-D/2+r);s.lineTo(W/2,D/2-r);s.quadraticCurveTo(W/2,D/2,W/2-r,D/2);s.lineTo(-W/2+r,D/2);s.quadraticCurveTo(-W/2,D/2,-W/2,D/2-r);s.lineTo(-W/2,-D/2+r);s.quadraticCurveTo(-W/2,-D/2,-W/2+r,-D/2);
+    const e=new T.ExtrudeGeometry(s,{depth:h-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:4,curveSegments:5});e.rotateX(-Math.PI/2);
+    return add(p,e,m,x0+w/2,y0+b,z0+d/2)}
+  function tex(w,h,fn,col=true){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);if(col)t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
+  // suelo de madera
+  const wood=tex(1600,1600,c=>{c.scale(8,8);
+    for(let y=0;y<200;y+=10){let x=-rnd()*40;while(x<200){const w=40+rnd()*50,t=rnd();c.fillStyle='rgb('+(170+t*34|0)+','+(120+t*28|0)+','+(76+t*20|0)+')';c.fillRect(x,y,w,10);
+      for(let k=0;k<9;k++){c.fillStyle='rgba(80,45,18,'+(.04+rnd()*.09)+')';c.fillRect(x+rnd()*w*.6,y+rnd()*9.6,8+rnd()*w*.4,.12+rnd()*.3)}
+      if(rnd()<.3){c.strokeStyle='rgba(80,45,18,.3)';c.lineWidth=.25;c.beginPath();c.ellipse(x+w*.5,y+5,2.2,.8,0,0,7);c.stroke()}
+      c.fillStyle='rgba(45,24,8,.55)';c.fillRect(x,y+9.75,w,.25);c.fillRect(x,y,.25,10);x+=w}}});
+  add(sc,new T.PlaneGeometry(200,200),new T.MeshStandardMaterial({map:wood,roughness:.5,envMapIntensity:.6}),0,0,0,{rx:-Math.PI/2,cast:false});
+  box(sc,mat(0x6b7772,{roughness:.9}),-121,-6.2,-121,242,6,242);
+  // nombres de las acciones alrededor de la habitación
+  for(const[a,x,z]of[['up',0,-114],['down',0,114],['left',-114,0],['right',114,0]]){
+    const t=tex(512,160,c=>{c.fillStyle='#ffffff';c.font='700 104px "JetBrains Mono",monospace';c.textAlign='center';c.textBaseline='middle';c.fillText(a+' '+(a==='down'?'↓':'↑'),256,84)});
+    const v=a==='left'||a==='right';const m=add(sc,new T.PlaneGeometry(38.4,12),new T.MeshBasicMaterial({map:t,transparent:true,toneMapped:false}),x,.05,z,{rx:-Math.PI/2,rz:v?(a==='left'?1:-1)*Math.PI/2:0,cast:false});m.receiveShadow=false}
+  // alfombra
+  const rug=tex(840,580,(c,w,h)=>{c.fillStyle='#24506a';c.fillRect(0,0,w,h);c.strokeStyle='#e9dcc0';c.lineWidth=9;c.strokeRect(30,30,w-60,h-60);c.lineWidth=3;c.strokeRect(52,52,w-104,h-104);
+    for(let i=0;i<7;i++)for(let j=0;j<4;j++){const x=120+i*100,y=125+j*110;c.fillStyle=(i+j)%2?'#c9793f':'#e9dcc0';c.beginPath();c.moveTo(x,y-34);c.lineTo(x+34,y);c.lineTo(x,y+34);c.lineTo(x-34,y);c.fill();c.fillStyle='#24506a';c.beginPath();c.arc(x,y,9,0,7);c.fill()}
+    for(let i=0;i<16000;i++){c.fillStyle=rnd()<.5?'rgba(0,0,0,.09)':'rgba(255,255,255,.07)';c.fillRect(rnd()*w,rnd()*h,3,1.5)}});
+  add(sc,new T.BoxGeometry(84,.4,58),[0,1,2,3,4,5].map(i=>i===2?new T.MeshStandardMaterial({map:rug,roughness:1,envMapIntensity:.3}):mat(0x24506a,{roughness:1})),X(58),.2,X(125),{cast:false});
+  // paredes: las que quedan entre la cámara y la sala se bajan
+  const paint=mat(0xe8dfcd,{roughness:.95}),white=mat(0xfaf8f3,{roughness:.55}),walls=[];
+  function wall(x,z,ry,deco){const gr=new T.Group(),up=new T.Group();gr.position.set(x,0,z);gr.rotation.y=ry;sc.add(gr);
+    box(gr,paint,-106,0,-6,212,5,6);box(gr,white,-100,0,0,200,4.6,.7,{cast:false});box(up,paint,-106,5,-6,212,H-5,6);box(up,white,-106,H,-6.4,212,1.2,6.8,{cast:false});deco(up);gr.add(up);
+    walls.push({up,nx:-Math.sin(ry),nz:-Math.cos(ry)})}
+  const art=k=>tex(300,220,(c,w,h)=>{const p=k?['#f3e3c3','#d8643c','#24506a','#e8b04a']:['#dfe9e4','#2f7f6a','#e3a08c','#34434f'];c.fillStyle=p[0];c.fillRect(0,0,w,h);
+    if(k){c.fillStyle=p[3];c.beginPath();c.arc(200,80,38,0,7);c.fill();c.fillStyle=p[1];c.beginPath();c.moveTo(0,220);c.lineTo(110,90);c.lineTo(230,220);c.fill();c.fillStyle=p[2];c.beginPath();c.moveTo(130,220);c.lineTo(220,130);c.lineTo(300,220);c.fill()}
+    else for(let i=0;i<5;i++){c.fillStyle=p[1+i%3];c.beginPath();c.ellipse(50+i*50,120+(i%2?-25:22),24,56,i*.5,0,7);c.fill()}});
+  const frame=(g,x,y,w,h,k)=>{box(g,mat(0x3a2b20),x-w/2-1.2,y-1.2,0,w+2.4,h+2.4,1,{});add(g,new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:art(k),roughness:.8}),x,y+h/2,1.1,{cast:false})};
+  wall(0,-100,0,g=>{ // norte: ventana
+    const sky=tex(256,200,(c,w,h)=>{const q=c.createLinearGradient(0,0,0,h);q.addColorStop(0,'#8fc7ee');q.addColorStop(1,'#e8f5fb');c.fillStyle=q;c.fillRect(0,0,w,h);c.fillStyle='#ffffffcc';[[60,60,30],[90,52,24],[185,90,28],[215,84,20]].forEach(([x,y,r])=>{c.beginPath();c.ellipse(x,y,r*1.5,r*.55,0,0,7);c.fill()});c.fillStyle='#5f9a68';c.beginPath();c.moveTo(0,170);c.quadraticCurveTo(80,130,160,165);c.quadraticCurveTo(215,140,256,160);c.lineTo(256,200);c.lineTo(0,200);c.fill()});
+    add(g,new T.PlaneGeometry(56,34),new T.MeshBasicMaterial({map:sky}),40,36,.2,{cast:false});
+    for(const x of[11,39,67])box(g,white,x,18,0,2,36,1.6);for(const y of[18,35.2,52])box(g,white,11,y,0,58,2,1.6);box(g,white,8,16,0,64,1.6,3)});
+  wall(0,100,Math.PI,g=>frame(g,-30,22,38,28,1));
+  wall(-100,0,Math.PI/2,g=>{ // oeste: puerta
+    const w=mat(0xb98a5c,{roughness:.6});box(g,white,20,5,0,34,51,1);box(g,w,22.5,5,.4,29,48.5,1.2);for(const y of[10,31])box(g,mat(0xa5784c),27,y,1.4,20,17,.6);add(g,new T.SphereGeometry(1.2,16,12),mat(0xd9b45a,{metalness:.9,roughness:.3}),48,28,3);
+    frame(g,-45,24,36,26,0)});
+  wall(100,0,-Math.PI/2,g=>frame(g,20,22,44,30,1));
+  // muebles: su planta coincide con la geometría que miden los sensores
+  const objs={};for(const o of OBS){objs[o.id]=new T.Group();sc.add(objs[o.id])}
+  {const g=objs.shelf,w=mat(0x8a5c38,{roughness:.6}),x0=X(62),z0=X(0);
+    for(const z of[0,28.3,56.6])box(g,w,x0,0,z0+z,18,54,1.4);for(const y of[0,17.5,35,52.6])box(g,w,x0,y,z0,18,1.4,58);
+    const col=[0x2f6f8f,0xc0473c,0xe0b04a,0x3f7d4e,0x7a4f8f,0xe8e0d0,0x34434f,0xd87f4a];
+    for(const y of[1.4,18.9,36.4])for(const s of[1.6,29.9]){let z=0;while(z<23){const t=1.6+rnd()*2.1,h=9.5+rnd()*5;if(rnd()<.9){const m=mat(col[rnd()*8|0],{roughness:.7}),d=13+rnd()*3;box(g,m,x0+(18-d)/2,y,z0+s+z,d,h,t-.15);box(g,mat(0xf3ead6),x0+(18-d)/2+.4,y+h-.1,z0+s+z+.25,d-.8,.15,t-.65,{cast:false})}z+=t}}
+    add(g,new T.CylinderGeometry(3,2.2,7,24),mat(0xe8e0d0,{roughness:.35}),X(71),57.5,X(14));add(g,new T.IcosahedronGeometry(4.2,1),mat(0x5a9a5e,{flatShading:true}),X(71),63.5,X(14))}
+  {const g=objs.sofa,f=mat(0x4f7a68,{roughness:.95}),f2=mat(0x5f8f7b,{roughness:.95});
+    soft(g,f,X(123),0,X(62),35,9,18,2);soft(g,f,X(141),0,X(62),17,9,55,2);
+    soft(g,f,X(123),6,X(62),35,20,6,2.4);soft(g,f,X(152),6,X(62),6,20,55,2.4);soft(g,f,X(123),6,X(62),4.5,12,18,2);soft(g,f,X(141),6,X(112.5),17,12,4.5,2);
+    soft(g,f2,X(128),8.6,X(68),12,4.6,12);soft(g,f2,X(140.2),8.6,X(68),12,4.6,12);soft(g,f2,X(141),8.6,X(80.4),11,4.6,15.6);soft(g,f2,X(141),8.6,X(96.4),11,4.6,15.6);
+    const c1=soft(g,mat(0xe0a04a,{roughness:.9}),X(129),13,X(68.4),9,3.4,9,1.4);c1.rotation.x=1.15;c1.position.y=14.2;c1.position.z=X(70);
+    const c2=soft(g,mat(0xe9dcc0,{roughness:.9}),X(145),13,X(100),9,3.4,9,1.4);c2.rotation.z=1.15;c2.position.y=14.2;c2.position.x=X(150)}
+  {const g=objs.plant;g.position.set(X(28),0,X(172));
+    add(g,new T.LatheGeometry([[0,0],[7,0],[9.2,12],[10,12],[10,15],[8.8,15],[8.6,13]].map(p=>new T.Vector2(...p)),40),mat(0xc0683f,{roughness:.8,side:T.DoubleSide}),0,0,0);
+    add(g,new T.CircleGeometry(8.7,32),mat(0x3a2517,{roughness:1}),0,13.2,0,{rx:-Math.PI/2});
+    const leaf=new T.PlaneGeometry(6.4,26,4,10);{const p=leaf.attributes.position;for(let i=0;i<p.count;i++){const u=(p.getY(i)+13)/26,x=p.getX(i)*Math.sin(Math.PI*Math.min(1,.06+u*.94))**.75;p.setXYZ(i,x,u*24-u*u*5,u*u*13+Math.abs(x)*.25)}leaf.computeVertexNormals()}
+    const lm=[0x3f8a4a,0x55a05a,0x2f7340].map(c=>mat(c,{side:T.DoubleSide,roughness:.55}));
+    for(let i=0;i<20;i++){const m=add(g,leaf,lm[i%3],0,13,0);m.rotation.order='YXZ';m.rotation.y=i*2.4;m.rotation.x=.05+(i%5)*.13;m.scale.setScalar(.72+rnd()*.5)}}
+  {const t=tex(512,256,(c,w,h)=>{const p=['#d8423b','#fdfaf2','#2f6f8f','#fdfaf2','#e8b04a','#fdfaf2'];p.forEach((f,i)=>{c.fillStyle=f;c.fillRect(i*w/6,0,w/6+1,h)});c.fillStyle='#fdfaf2';c.fillRect(0,0,w,22);c.fillRect(0,h-22,w,22)});
+    const m=add(objs.ball,new T.SphereGeometry(5,40,28),new T.MeshStandardMaterial({map:t,roughness:.3}),X(104),5,X(152));m.rotation.set(.6,.4,.5)}
+  // robot
+  const bot=new T.Group(),wheels=[];sc.add(bot);
+  {const body=mat(0xe6eaec,{roughness:.3,metalness:.15}),dark=mat(0x2b3237,{roughness:.5});
+    add(bot,new T.LatheGeometry([[0,1.3],[7.2,1.3],[7.7,1.8],[7.7,6],[7.1,6.9],[0,6.9]].map(p=>new T.Vector2(...p)),64),body,0,0,0);
+    add(bot,new T.CylinderGeometry(7.8,7.8,1.1,64,1,true),dark,0,2.2,0);
+    const top=tex(512,512,c=>{c.fillStyle='#eef1f2';c.fillRect(0,0,512,512);c.fillStyle='#2b3237';[[238,62,36,96],[238,354,36,96],[62,238,96,36],[354,238,96,36]].forEach(r=>c.fillRect(...r));c.font='700 40px sans-serif';c.textAlign='center';c.fillText('motor1',350,130);c.fillText('motor2',130,330)});
+    add(bot,new T.CircleGeometry(6.9,64),new T.MeshStandardMaterial({map:top,roughness:.4}),0,6.95,0,{rx:-Math.PI/2,cast:false});
+    [[0,-1],[1,0],[0,1],[-1,0]].forEach(([x,z],i)=>{add(bot,new T.SphereGeometry(.95,20,14),new T.MeshStandardMaterial({color:0xffd86b,emissive:0xffa51f,emissiveIntensity:1.3,roughness:.3}),x*7.05,4.4,z*7.05,{cast:false});
+      const w=new T.Group();w.position.set(x*5.4,1.35,z*5.4);bot.add(w);const c=add(w,new T.CylinderGeometry(1.35,1.35,1.5,20),dark,0,0,0);if(i%2)c.rotation.x=Math.PI/2;else c.rotation.z=Math.PI/2;wheels.push(w)})}
+  const led=add(bot,new T.SphereGeometry(1.1,20,14),new T.MeshStandardMaterial({color:0x00a86b,emissive:0x00a86b,emissiveIntensity:1.2}),0,7,0,{cast:false});
+  // rayos de los sensores y sus etiquetas
+  const rays=[0,1,2,3].map(()=>{const m=new T.MeshBasicMaterial({color:0xff9d1a,transparent:true,opacity:.85,toneMapped:false}),b=new T.Mesh(new T.BoxGeometry(1,1,1),m),s=new T.Mesh(new T.SphereGeometry(1.1,16,12),m),l=document.createElement('div');l.className='lab';stage.append(l);sc.add(b,s);return{b,s,l,p:new T.Vector3()}});
+  // rejilla abstracta
+  const abs=new T.Group();sc.add(abs);
+  const gc=document.createElement('canvas');gc.width=gc.height=1000;const g=gc.getContext('2d'),gt=new T.CanvasTexture(gc);gt.colorSpace=T.SRGBColorSpace;gt.anisotropy=8;
+  const flat=(t,y,o)=>{const m=new T.Mesh(new T.PlaneGeometry(200,200),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.y=y;m.renderOrder=o;return m};
+  abs.add(flat(gt,.8,2));
+  const tc=document.createElement('canvas');tc.width=tc.height=1000;const tg=tc.getContext('2d'),tt=new T.CanvasTexture(tc);tt.colorSpace=T.SRGBColorSpace;sc.add(flat(tt,.6,1));
+  let lastT=null;
+  const blocks=new T.Group();abs.add(blocks);
+  const bg=new T.BoxGeometry(1,1,1),eg=new T.EdgesGeometry(bg),bm=(c,o)=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,toneMapped:false}),el=c=>new T.LineBasicMaterial({color:c,toneMapped:false});
+  const M={red:[bm(0xe5484d,.38),el(0xc02a30)],gray:[bm(0x20262a,.34),el(0x20262a)],black:[bm(0x111111,.95),el(0x111111)]};
+  function block(r,c,h,k,pad){const s=cfg.cell,[a,b]=M[k];for(const q of[new T.Mesh(bg,a),new T.LineSegments(eg,b)]){q.scale.set(s-pad,h,s-pad);q.position.set(X(c*s+s/2),h/2+.9,X(r*s+s/2));q.renderOrder=3;blocks.add(q)}}
+  const mark=new T.Mesh(new T.CylinderGeometry(1,1,.8,32),new T.MeshBasicMaterial({color:0xffcc33,toneMapped:false}));abs.add(mark);
+  const tie=new T.Mesh(new T.CylinderGeometry(.35,.35,1,8),new T.MeshBasicMaterial({color:0x00a86b,toneMapped:false}));sc.add(tie);
+  function state(){
+    const s=cfg.cell*5,L=cfg.lift;g.clearRect(0,0,1000,1000);
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++){const k=known[r][c],x=c*s,y=r*s;
+      if(L){g.fillStyle=k===-1?'rgba(205,214,209,.8)':'rgba(255,255,255,.88)';g.fillRect(x,y,s,s)}
+      else{if(cfg.fog&&k===-1){g.fillStyle='rgba(8,14,12,.86)';g.fillRect(x,y,s,s)}
+        if(cfg.know&&k===1){g.fillStyle='rgba(0,190,120,.3)';g.fillRect(x+3,y+3,s-6,s-6)}}}
+    if(cfg.know)ORDER.forEach(a=>{const r=belief[0]+DIR[a][0],c=belief[1]+DIR[a][1];if(inside(r,c)&&vision[a]){g.fillStyle=L?'#222':'#fff';g.font='700 '+s*.5+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(ARW[a],c*s+s/2,r*s+s/2)}});
+    if(cfg.grid||L){g.strokeStyle=L?'rgba(60,70,65,.8)':'rgba(255,255,255,.85)';g.lineWidth=3;g.beginPath();for(let i=0;i<=n;i++){const q=Math.min(998,Math.max(2,i*s));g.moveTo(q,0);g.lineTo(q,1000);g.moveTo(0,q);g.lineTo(1000,q)}g.stroke()}
+    g.strokeStyle='#00a86b';g.lineWidth=11;g.strokeRect(belief[1]*s+6,belief[0]*s+6,s-12,s-12);gt.needsUpdate=true;
+    blocks.clear();
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++){if(cfg.occ&&!L&&occ[r][c]>=cfg.thr)block(r,c,20,'gray',.8);if(known[r][c]===0&&(cfg.know||L))block(r,c,L?6:24,L?'black':'red',.3)}
+    // con niebla, cada mueble aparece cuando el agente ha detectado alguna de sus celdas
+    for(const o of OBS){let seen=!cfg.fog;for(let r=0;r<n&&!seen;r++)for(let c=0;c<n&&!seen;c++)if(known[r][c]===0){const s2=cfg.cell;for(let i=0;i<8&&!seen;i++)for(let j=0;j<8&&!seen;j++){const x=(c+(j+.5)/8)*s2,y=(r+(i+.5)/8)*s2;seen=o.poly?inPoly(x,y,o.poly):Math.hypot(x-o.circ[0],y-o.circ[1])<o.circ[2]}}objs[o.id].visible=seen}
+    const b=centreOf(belief);mark.scale.set(cfg.cell*.3,2,cfg.cell*.3);mark.position.set(X(b[0]),2,X(b[1]));mark.visible=!!L;
+  }
+  function clearTrail(){tg.clearRect(0,0,1000,1000);tt.needsUpdate=true;lastT=null}
+  // cámara
+  const RAD=Math.PI/180,HOME={az:-28*RAD,el:44*RAD,d:490};let cur={...HOME,tx:0,ty:4,tz:0,lift:0},goal={...HOME},follow=false;
+  const setFollow=v=>{follow=v;$('bFollow').classList.toggle('on',v)};
+  const clampG=()=>{goal.el=Math.max(8*RAD,Math.min(89.5*RAD,goal.el));goal.d=Math.max(90,Math.min(750,goal.d));dirty=true};
+  function camera(k){({l:()=>goal.az-=30*RAD,r:()=>goal.az+=30*RAD,u:()=>goal.el+=12*RAD,d:()=>goal.el-=12*RAD,in:()=>goal.d/=1.2,out:()=>goal.d*=1.2,
+    persp:()=>{setFollow(false);Object.assign(goal,HOME,{az:HOME.az+turn()})},top:()=>{setFollow(false);Object.assign(goal,{az:turn(),el:89.5*RAD,d:455})},
+    follow:()=>{setFollow(!follow);if(follow){goal.d=170;goal.el=32*RAD}else{goal.d=HOME.d;goal.el=HOME.el}}})[k]();clampG()}
+  const turn=()=>Math.round(cur.az/(2*Math.PI))*2*Math.PI;
+  let drag=null;
+  stage.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag=[e.clientX,e.clientY];stage.setPointerCapture(e.pointerId)});
+  stage.addEventListener('pointermove',e=>{if(!drag)return;goal.az-=(e.clientX-drag[0])*.008;goal.el+=(e.clientY-drag[1])*.006;drag=[e.clientX,e.clientY];clampG()});
+  for(const t of['pointerup','pointercancel'])stage.addEventListener(t,()=>drag=null);
+  stage.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();goal.d*=Math.exp(e.deltaY*.01);clampG()},{passive:false});
+  let W=1,Hh=1;
+  const ro=new ResizeObserver(()=>{W=stage.clientWidth;Hh=stage.clientHeight;ren.setSize(W,Hh);cam.aspect=W/Hh;dirty=true});ro.observe(stage);
+  const v=new T.Vector3();
+  function render(dt){
+    const tgt={az:goal.az,el:goal.el,d:goal.d*Math.max(1,1.25/cam.aspect)*(cfg.lift&&!follow?1.2:1),tx:follow?X(real.x):0,ty:follow?6:cfg.lift?42:4,tz:follow?X(real.y):0,lift:cfg.lift?92:0};
+    const f=matchMedia('(prefers-reduced-motion:reduce)').matches?1:1-Math.exp(-dt*7);let mv=false;
+    for(const k in tgt){const e=tgt[k]-cur[k];if(Math.abs(e)>(k==='az'||k==='el'?.0008:.08)){cur[k]+=e*f;mv=true}else cur[k]=tgt[k]}
+    if(!mv&&!dirty)return;dirty=false;
+    const ce=Math.cos(cur.el);cam.position.set(cur.tx+cur.d*Math.sin(cur.az)*ce,cur.ty+cur.d*Math.sin(cur.el),cur.tz+cur.d*Math.cos(cur.az)*ce);
+    cam.up.set(-Math.sin(cur.az)*Math.sin(cur.el),ce,-Math.cos(cur.az)*Math.sin(cur.el));cam.lookAt(cur.tx,cur.ty,cur.tz);cam.updateMatrixWorld();cam.updateProjectionMatrix();
+    for(const w of walls)w.up.visible=(Math.sin(cur.az)*w.nx+Math.cos(cur.az)*w.nz)*ce<.12;
+    const rx=X(real.x),rz=X(real.y);
+    if(lastT){const dx=real.x-lastT[0],dz=real.y-lastT[1];wheels.forEach((w,i)=>{if(i%2)w.rotation.z-=dx/1.35;else w.rotation.x+=dz/1.35});}
+    if(!lastT||real.x!==lastT[0]||real.y!==lastT[1]){tg.strokeStyle='#ffe3ea';tg.lineWidth=7;tg.lineCap='round';if(lastT){tg.beginPath();tg.moveTo(lastT[0]*5,lastT[1]*5);tg.lineTo(real.x*5,real.y*5);tg.stroke();tt.needsUpdate=true}lastT=[real.x,real.y]}
+    bot.position.set(rx,.4,rz);led.material.color.set(motion?0xff9d1a:0x00a86b);led.material.emissive.set(motion?0xff9d1a:0x00a86b);
+    abs.position.y=cur.lift;tie.visible=cur.lift>12;tie.scale.y=Math.max(.1,cur.lift-8);tie.position.set(rx,8+(cur.lift-8)/2,rz);
+    rays.forEach((q,i)=>{const on=cfg.rays&&!motion;q.b.visible=q.s.visible=on;q.l.style.display=on?'':'none';if(!on)return;
+      const[dx,dz]=[[0,-1],[1,0],[0,1],[-1,0]][i],d=readings[i];q.b.scale.set(dx?d:.6,.6,dz?d:.6);q.b.position.set(rx+dx*(R+d/2),4.8,rz+dz*(R+d/2));q.s.position.set(rx+dx*(R+d),4.8,rz+dz*(R+d));
+      const t=R+Math.max(12,Math.min(d*.6,40));v.set(rx+dx*t,8,rz+dz*t).project(cam);q.l.textContent=fmt(d);q.l.style.transform='translate('+((v.x+1)/2*W).toFixed(1)+'px,'+((1-v.y)/2*Hh).toFixed(1)+'px) translate(-50%,-50%)'});
+    ren.render(sc,cam);
+  }
+  return{render,state,clearTrail,camera};
+}
+try{view=make3D()}catch(e){$('fail').style.display='grid';console.warn(e)}
+
+// ---------- loop ----------
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(motion){stepMotion(dt);hud();dirty=true}else if(auto)autoStep();
+  if(view)view.render(dt);requestAnimationFrame(frame)}
+// ---------- controls ----------
+document.querySelectorAll('.dpad button').forEach(b=>b.onclick=()=>{setAuto(false);act(b.dataset.a)});
+$('bAuto').onclick=()=>setAuto(!auto);$('bStep').onclick=()=>{setAuto(false);if(!motion)autoStep()};
+$('bReset').onclick=reset;$('bSend').onclick=sendMotors;
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>view&&view.camera(b.dataset.c));
+document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const k=b.dataset.o;cfg[k]=cfg[k]?0:1;b.classList.toggle('on',!!cfg[k]);if(view)view.state();dirty=true});
+const SEG={sCell:['cell',reset],sThr:['thr',ui],sMn:['mn'],sSn:['sn'],sWarp:['warp']};
+for(const id in SEG){const[key,after]=SEG[id];$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  $(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));cfg[key]=+b.dataset.v;if(after)after()})}
+const KEY={arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',w:'up',s:'down',a:'left',d:'right'};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;const k=(e.key||'').toLowerCase(),a=KEY[k];
+  if(a){e.preventDefault();setAuto(false);act(a)}else if(view&&(k==='q'||k==='e'))view.camera(k==='q'?'l':'r')});
+reset();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
